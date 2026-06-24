@@ -1,178 +1,282 @@
 import { useState } from "react";
-import { createPortal } from "react-dom";
-import { Shirt, UtensilsCrossed, Gift, X } from "lucide-react";
+import {
+  UtensilsCrossed,
+  CalendarClock,
+  Info,
+  ChevronDown,
+  Banknote,
+} from "lucide-react";
 import type { WebsiteInfo } from "../App";
+import InfoModal from "./InfoModal";
+import { AccommodationList, type AccommodationOption, AccommodationIcon } from "./AccommodationCards";
+import { ShuttleContent, ShuttleIcon } from "./ShuttleServices";
 
 type InviteInfoProps = {
   websiteInfo: WebsiteInfo;
+  accommodationOptions?: AccommodationOption[];
+  showAccommodation?: boolean;
 };
 
-const Lightbox: React.FC<{
-  title: string;
-  icon: React.ReactNode;
-  children: React.ReactNode;
-  onClose: () => void;
-}> = ({ title, icon, children, onClose }) =>
-  createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 flex items-center justify-center p-4 bg-black/50 animate-fade-in"
-      style={{ zIndex: 99999 }}
-      onClick={onClose}
-    >
-      <div
-        className="relative max-w-md w-full rounded-2xl p-6 shadow-xl animate-fade-in-scale"
-        style={{
-          background: "rgba(204, 184, 157, 0.9)",
-          backdropFilter: "blur(12px)",
-          WebkitBackdropFilter: "blur(12px)",
-          border: "1px solid rgba(255, 255, 255, 0.4)",
-          boxShadow: "0 25px 50px -12px rgba(52, 53, 22, 0.25)",
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/10 transition-colors"
-        >
-          <X size={20} strokeWidth={2} style={{ color: "#343516" }} />
-        </button>
-        <div className="flex flex-col items-center text-center gap-5 mb-8">
-          <div style={{ color: "#8F4930" }}>{icon}</div>
-          <h3 className="text-xl font-serif" style={{ color: "#343516" }}>
-            {title}
-          </h3>
-        </div>
-        <div className="text-sm leading-relaxed text-center" style={{ color: "#343516" }}>
-          {children}
-        </div>
-      </div>
-    </div>,
-    document.body
-  );
+type LightboxKey = "service" | "food" | "additional" | "shuttle" | "accommodation";
 
-const InfoCard: React.FC<{
+type BankingInfo = WebsiteInfo["banking"];
+
+function hasBankingDetails(banking: BankingInfo): boolean {
+  return (
+    banking.bank_name !== "TBD" &&
+    banking.account_holder !== "TBD" &&
+    banking.account_number !== "TBD"
+  );
+}
+
+const InfoButton: React.FC<{
   title: string;
   icon: React.ReactNode;
   onClick: () => void;
   delay?: number;
-}> = ({ title, icon, onClick, delay = 0 }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    className="w-full py-5 px-4 rounded-xl animate-fade-in-up glass-subtle text-left flex flex-col items-center gap-3 transition-all hover:border-[#8F4930]/50"
-    style={{ animationDelay: `${delay}ms`, border: "1px solid transparent" }}
-  >
-    <div style={{ color: "#8F4930" }}>{icon}</div>
-    <span className="font-medium" style={{ color: "#343516" }}>
-      {title}
-    </span>
-    <span className="text-xs" style={{ color: "#8F4930" }}>
-      Click to read more
-    </span>
-  </button>
+  bounce?: boolean;
+}> = ({ title, icon, onClick, delay = 0, bounce = false }) => (
+  <div className={bounce ? "animate-attention-bounce" : undefined}>
+    <button
+      type="button"
+      onClick={onClick}
+      className="w-full info-btn py-4 px-5 rounded-xl animate-fade-in-up glass-subtle text-left flex items-center gap-3 sm:gap-4 transition-colors hover:border-[#8F4930]/50 border border-transparent"
+      style={{ animationDelay: `${delay}ms` }}
+    >
+      <div className="shrink-0" style={{ color: "#8F4930" }}>
+        {icon}
+      </div>
+      <span className="font-medium flex-1" style={{ color: "#343516" }}>
+        {title}
+      </span>
+      <ChevronDown size={18} strokeWidth={2} style={{ color: "#8F4930", opacity: 0.85 }} aria-hidden />
+    </button>
+  </div>
 );
 
-const InviteInfo: React.FC<InviteInfoProps> = ({ websiteInfo }) => {
-  const [openLightbox, setOpenLightbox] = useState<"dress" | "food" | "gifts" | null>(null);
+function ServiceProgramContent({ items }: { items: WebsiteInfo["service_program"] }) {
+  if (items.length === 0) {
+    return <p className="modal-empty">Service program to be confirmed.</p>;
+  }
 
   return (
-    <section className="pt-2 pb-2">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-        <InfoCard
-          title="Dress code"
-          icon={<Shirt size={24} style={{ color: "#8F4930" }} strokeWidth={2} />}
-          onClick={() => setOpenLightbox("dress")}
-          delay={0}
+    <ol className="modal-timeline">
+      {items.map((item, i) => (
+        <li key={`${item.order_num}-${i}`} className="modal-timeline-item">
+          <span className="modal-timeline-marker">{item.order_num}</span>
+          {item.time && <p className="modal-timeline-time">{item.time}</p>}
+          {item.title && <p className="modal-timeline-title">{item.title}</p>}
+          {item.notes && <p className="modal-timeline-notes">{item.notes}</p>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function FoodMenuContent({ food }: { food: WebsiteInfo["food_options"] }) {
+  const sections = [
+    { key: "starters", label: "Starters", items: food.starters },
+    { key: "mains", label: "Main course", items: food.mains },
+    { key: "desserts", label: "Desserts", items: food.desserts },
+  ].filter((s) => s.items.length > 0);
+
+  if (sections.length === 0) {
+    return <p className="modal-empty">Food options to be confirmed.</p>;
+  }
+
+  return (
+    <div>
+      {sections.map((section) => (
+        <div key={section.key} className="modal-section">
+          <h4 className="modal-section-title modal-section-title--center">{section.label}</h4>
+          <ul className="modal-list">
+            {section.items.map((item, i) => (
+              <li key={i} className="modal-list-item">
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function AdditionalInfoContent({ items }: { items: WebsiteInfo["additional_information"] }) {
+  if (items.length === 0) {
+    return <p className="modal-empty">Additional details to be confirmed.</p>;
+  }
+
+  return (
+    <ul className="modal-bullets">
+      {items.map((item) => (
+        <li key={item.id} className="modal-bullet-item">
+          <span className="modal-bullet-dot" aria-hidden />
+          <div className="min-w-0">
+            {item.title && <p className="modal-bullet-title">{item.title}</p>}
+            {item.note && <p className="modal-bullet-text">{item.note}</p>}
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function BankingDetailsContent({
+  banking,
+  showDivider = true,
+}: {
+  banking: BankingInfo;
+  showDivider?: boolean;
+}) {
+  const rows = [
+    { label: "Bank", value: banking.bank_name },
+    { label: "Account holder", value: banking.account_holder },
+    banking.account_type && banking.account_type !== "TBD"
+      ? { label: "Account type", value: banking.account_type }
+      : null,
+    { label: "Account number", value: banking.account_number },
+    banking.branch_code && banking.branch_code !== "TBD"
+      ? { label: "Branch code", value: banking.branch_code }
+      : null,
+  ].filter(Boolean) as Array<{ label: string; value: string }>;
+
+  return (
+    <div>
+      {showDivider && <hr className="modal-divider" />}
+      <div className="modal-section">
+        <h4 className="modal-section-title flex items-center gap-2">
+          <Banknote size={14} strokeWidth={2} />
+          Banking details for gifts
+        </h4>
+        <dl className="modal-dl">
+          {rows.map(({ label, value }) => (
+            <div key={label} className="modal-dl-row">
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </div>
+  );
+}
+
+const InviteInfo: React.FC<InviteInfoProps> = ({
+  websiteInfo,
+  accommodationOptions = [],
+  showAccommodation = false,
+}) => {
+  const [openLightbox, setOpenLightbox] = useState<LightboxKey | null>(null);
+  const close = () => setOpenLightbox(null);
+
+  const hasAdditionalContent =
+    websiteInfo.additional_information.length > 0 || hasBankingDetails(websiteInfo.banking);
+
+  let buttonDelay = 0;
+  const nextDelay = () => {
+    const d = buttonDelay;
+    buttonDelay += 100;
+    return d;
+  };
+
+  return (
+    <section className="pt-2 pb-2 space-y-4">
+      <div className="flex flex-col gap-3">
+        <InfoButton
+          title="Service Program"
+          icon={<CalendarClock size={22} strokeWidth={2} />}
+          onClick={() => setOpenLightbox("service")}
+          delay={nextDelay()}
+          bounce
         />
-        <InfoCard
+        <InfoButton
           title="Food"
-          icon={<UtensilsCrossed size={24} style={{ color: "#8F4930" }} strokeWidth={2} />}
+          icon={<UtensilsCrossed size={22} strokeWidth={2} />}
           onClick={() => setOpenLightbox("food")}
-          delay={100}
+          delay={nextDelay()}
         />
-        <InfoCard
-          title="Gifts"
-          icon={<Gift size={24} style={{ color: "#8F4930" }} strokeWidth={2} />}
-          onClick={() => setOpenLightbox("gifts")}
-          delay={200}
+        {hasAdditionalContent && (
+          <InfoButton
+            title="Additional Information"
+            icon={<Info size={22} strokeWidth={2} />}
+            onClick={() => setOpenLightbox("additional")}
+            delay={nextDelay()}
+          />
+        )}
+        <InfoButton
+          title="Shuttle Services"
+          icon={<ShuttleIcon size={22} strokeWidth={2} />}
+          onClick={() => setOpenLightbox("shuttle")}
+          delay={nextDelay()}
         />
+        {showAccommodation && (
+          <InfoButton
+            title="Accommodation Options"
+            icon={<AccommodationIcon size={22} strokeWidth={2} />}
+            onClick={() => setOpenLightbox("accommodation")}
+            delay={nextDelay()}
+          />
+        )}
       </div>
 
-      {openLightbox === "dress" && (
-        <Lightbox
-          title="Dress Code"
-          icon={<Shirt size={28} style={{ color: "#8F4930" }} strokeWidth={2} />}
-          onClose={() => setOpenLightbox(null)}
-        >
-          <p className="text-center">{websiteInfo.dress_code}</p>
-        </Lightbox>
-      )}
+      <InfoModal
+        open={openLightbox === "service"}
+        onClose={close}
+        title="Service Program"
+        icon={<CalendarClock size={20} strokeWidth={2} />}
+        align="left"
+      >
+        <ServiceProgramContent items={websiteInfo.service_program} />
+      </InfoModal>
 
-      {openLightbox === "gifts" && (
-        <Lightbox
-          title="Gifts"
-          icon={<Gift size={28} style={{ color: "#8F4930" }} strokeWidth={2} />}
-          onClose={() => setOpenLightbox(null)}
-        >
-          <p className="text-center">{websiteInfo.gifts}</p>
-        </Lightbox>
-      )}
+      <InfoModal
+        open={openLightbox === "food"}
+        onClose={close}
+        title="Food"
+        icon={<UtensilsCrossed size={20} strokeWidth={2} />}
+        align="center"
+      >
+        <FoodMenuContent food={websiteInfo.food_options} />
+      </InfoModal>
 
-      {openLightbox === "food" && (
-        <Lightbox
-          title="Food"
-          icon={<UtensilsCrossed size={28} style={{ color: "#8F4930" }} strokeWidth={2} />}
-          onClose={() => setOpenLightbox(null)}
-        >
-          <div className="space-y-4 text-center">
-            {websiteInfo.food_options.starters.length > 0 && (
-              <div>
-                <h4 className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: "#8F4930" }}>
-                  Starters
-                </h4>
-                <ul className="list-none space-y-1">
-                  {websiteInfo.food_options.starters.map((opt, i) => (
-                    <li key={i}>{opt}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {websiteInfo.food_options.mains.length > 0 && (
-              <div>
-                <h4 className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: "#8F4930" }}>
-                  Main course
-                </h4>
-                <ul className="list-none space-y-1">
-                  {websiteInfo.food_options.mains.map((opt, i) => (
-                    <li key={i}>{opt}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {websiteInfo.food_options.desserts.length > 0 && (
-              <div>
-                <h4 className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: "#8F4930" }}>
-                  Desserts
-                </h4>
-                <ul className="list-none space-y-1">
-                  {websiteInfo.food_options.desserts.map((opt, i) => (
-                    <li key={i}>{opt}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {websiteInfo.food_options.starters.length === 0 &&
-              websiteInfo.food_options.mains.length === 0 &&
-              websiteInfo.food_options.desserts.length === 0 && (
-                <p className="opacity-80">Food options to be confirmed.</p>
-              )}
-          </div>
-        </Lightbox>
-      )}
+      <InfoModal
+        open={openLightbox === "additional"}
+        onClose={close}
+        title="Additional Information"
+        icon={<Info size={20} strokeWidth={2} />}
+        align="left"
+      >
+        {websiteInfo.additional_information.length > 0 && (
+          <AdditionalInfoContent items={websiteInfo.additional_information} />
+        )}
+        {hasBankingDetails(websiteInfo.banking) && (
+          <BankingDetailsContent
+            banking={websiteInfo.banking}
+            showDivider={websiteInfo.additional_information.length > 0}
+          />
+        )}
+      </InfoModal>
+
+      <InfoModal
+        open={openLightbox === "shuttle"}
+        onClose={close}
+        title="Shuttle Services"
+        icon={<ShuttleIcon size={20} strokeWidth={2} />}
+        align="center"
+      >
+        <ShuttleContent />
+      </InfoModal>
+
+      <InfoModal
+        open={openLightbox === "accommodation"}
+        onClose={close}
+        title="Accommodation Options"
+        icon={<AccommodationIcon size={20} strokeWidth={2} />}
+        align="left"
+      >
+        <AccommodationList options={accommodationOptions} />
+      </InfoModal>
     </section>
   );
 };

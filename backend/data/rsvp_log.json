@@ -1,1 +1,12 @@
-[]
+[
+  {
+    "timestamp": "2026-06-24T09:45:57.029Z",
+    "action": "RSVP_SAVED",
+    "invite_token": "0fGcdZf",
+    "guest_ids": [
+      "g003"
+    ],
+    "updated": 0,
+    "inserted": 1
+  }
+]

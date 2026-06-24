@@ -22,7 +22,7 @@ const Letter: React.FC<LetterProps> = ({ children }) => {
         className="absolute inset-4 md:inset-6 pointer-events-none rounded-lg"
         style={{ border: "1px solid rgba(255, 255, 255, 0.4)" }}
       />
-      <div className="relative px-8 md:px-14 py-12 md:py-16">
+      <div className="relative px-5 sm:px-8 md:px-14 py-10 sm:py-12 md:py-16">
         <div className="max-w-xl mx-auto">
           {children}
         </div>

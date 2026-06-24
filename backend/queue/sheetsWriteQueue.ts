@@ -8,7 +8,7 @@
  */
 
 import { logger } from "../lib/logger";
-import { appendRsvpToSheet, appendSongRequestToSheet, type RsvpRow } from "../sync/sheetsSync";
+import { upsertRsvpToSheet, appendSongRequestToSheet, type RsvpRow } from "../sync/sheetsSync";
 import type { SongRequestRow } from "../sync/sheetsSync";
 
 const MIN_DELAY_MS = Number(process.env.SHEETS_WRITE_DELAY_MS) || 2000; // 2s between API calls (Google: ~100 req/100s)
@@ -85,7 +85,7 @@ async function processQueue(): Promise<void> {
   if (rsvpBatch.length > 0) {
     try {
       await waitForRateLimit();
-      await flushWithRetry(() => appendRsvpToSheet(rsvpBatch));
+      await flushWithRetry(() => upsertRsvpToSheet(rsvpBatch));
       lastApiCallAt = Date.now();
       logger.info("Sheets write: RSVPs batched", { count: rsvpBatch.length });
     } catch (err) {

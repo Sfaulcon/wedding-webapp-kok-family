@@ -19,6 +19,9 @@ kait-wedding-webapp-v1/dist/
 # Release zip (run release.ps1 locally)
 release/
 
+# Local deploy config (contains server IP / paths)
+deploy.config.json
+
 # Backend local data & credentials (optional: track data/ in private repo — default ignore)
 backend/credentials/
 # backend/data/

@@ -63,70 +63,111 @@ function isPaymentReceived(val) {
     const s = String(val).toUpperCase();
     return s === "TRUE" || s === "YES" || s === "1";
 }
+function normGuestName(name) {
+    return name.toLowerCase().replace(/\s+/g, " ").trim();
+}
+function resolveVenuePayment(guestId, guestName, index) {
+    const byId = index.byGuestId.get(guestId);
+    const guestNorm = normGuestName(guestName);
+    if (byId) {
+        const venueName = byId.full_name ? normGuestName(byId.full_name) : "";
+        if (!venueName || venueName === guestNorm)
+            return byId;
+    }
+    return index.byName.get(guestNorm);
+}
 async function getVenuePaymentsByToken(token) {
-    const map = new Map();
+    const byGuestId = new Map();
+    const byName = new Map();
     try {
         if (!(await fs_extra_1.default.pathExists(VENUE_PAYMENTS_FILE)))
-            return map;
+            return { byGuestId, byName };
         const rows = (await fs_extra_1.default.readJSON(VENUE_PAYMENTS_FILE));
         for (const row of rows) {
             const rowToken = getInviteToken(row) ?? row.invite_token;
             if (String(rowToken) !== token)
                 continue;
-            const guestId = getGuestId(row) ?? row.guest_id;
-            if (!guestId)
+            const guestIdRaw = getGuestId(row) ?? row.guest_id;
+            const guestId = guestIdRaw != null && String(guestIdRaw).trim() !== "" ? String(guestIdRaw).trim() : undefined;
+            const fullName = getRowValue(row, "full_name", "name");
+            if (!guestId && !fullName)
                 continue;
             const cottage = getRowValue(row, "cottage_number", "cottage");
             const amount = getRowValue(row, "amount_owed", "amount");
             const paymentVal = getRowValue(row, "payment_received", "payment_recieved");
-            map.set(String(guestId), {
+            const info = {
                 cottage_number: cottage,
                 amount_owed: amount,
                 payment_received: isPaymentReceived(paymentVal ?? row.payment_received ?? row.payment_recieved),
-            });
+                full_name: fullName,
+            };
+            if (guestId)
+                byGuestId.set(guestId, info);
+            if (fullName)
+                byName.set(normGuestName(fullName), info);
         }
     }
     catch (err) {
         logger_1.logger.warn("Failed to read venue_payments.json", { token, error: String(err) });
     }
-    return map;
+    return { byGuestId, byName };
 }
-async function getRsvpedGuestIds(token) {
-    const ids = new Set();
-    try {
-        if (await fs_extra_1.default.pathExists(RSVPS_FILE)) {
-            const rsvps = (await fs_extra_1.default.readJSON(RSVPS_FILE));
-            rsvps.forEach((r) => {
-                const t = r.invite_token ?? getInviteToken(r);
-                const g = r.guest_id ?? getGuestId(r);
-                if (t === token && g)
-                    ids.add(String(g));
-            });
-            logger_1.logger.debug("Loaded RSVPs from local file", { token, count: rsvps.length });
-        }
-        else {
-            logger_1.logger.debug("RSVPs file does not exist", { path: RSVPS_FILE });
-        }
-    }
-    catch (err) {
-        logger_1.logger.warn("Failed to read rsvps.json", { token, error: String(err) });
-    }
+async function getRsvpResponsesByToken(token) {
+    const map = new Map();
+    const applyRow = (row) => {
+        const t = String(row.invite_token ?? getInviteToken(row) ?? "");
+        if (t !== token)
+            return;
+        const guestId = String(row.guest_id ?? getGuestId(row) ?? "");
+        if (!guestId)
+            return;
+        const ts = Date.parse(String(row.timestamp ?? "")) || 0;
+        const existing = map.get(guestId);
+        if (existing && existing.ts > ts)
+            return;
+        map.set(guestId, {
+            attending_wedding: parseAttendance(row.attending_wedding),
+            attending_braai: parseAttendance(row.attending_braai),
+            dietary_requirements: String(row.dietary_requirements ?? ""),
+            ts,
+        });
+    };
     try {
         if (await fs_extra_1.default.pathExists(RSVPS_FROM_SHEET_FILE)) {
             const fromSheet = (await fs_extra_1.default.readJSON(RSVPS_FROM_SHEET_FILE));
-            fromSheet.forEach((r) => {
-                const t = getInviteToken(r) ?? r.invite_token;
-                const g = getGuestId(r) ?? r.guest_id;
-                if (t === token && g)
-                    ids.add(String(g));
-            });
-            logger_1.logger.debug("Loaded RSVPs from sheet sync file", { token, count: fromSheet.length });
+            fromSheet.forEach(applyRow);
         }
     }
     catch (err) {
         logger_1.logger.warn("Failed to read rsvps_from_sheet.json", { token, error: String(err) });
     }
-    return ids;
+    try {
+        if (await fs_extra_1.default.pathExists(RSVPS_FILE)) {
+            const rsvps = (await fs_extra_1.default.readJSON(RSVPS_FILE));
+            rsvps.forEach(applyRow);
+            logger_1.logger.debug("Loaded RSVPs from local file", { token, count: rsvps.length });
+        }
+    }
+    catch (err) {
+        logger_1.logger.warn("Failed to read rsvps.json", { token, error: String(err) });
+    }
+    const result = new Map();
+    for (const [guestId, { attending_wedding, attending_braai, dietary_requirements }] of map) {
+        result.set(guestId, { attending_wedding, attending_braai, dietary_requirements });
+    }
+    return result;
+}
+function parseAttendance(val) {
+    if (val === true || val === false)
+        return val;
+    if (val == null || val === "")
+        return null;
+    const s = String(val).toUpperCase();
+    if (s === "YES" || s === "TRUE" || s === "1")
+        return true;
+    if (s === "NO" || s === "FALSE" || s === "0")
+        return false;
+    return null;
 }
 async function getSongRequestsForToken(token) {
     try {
@@ -163,7 +204,8 @@ router.get("/:token", async (req, res) => {
             return res.status(404).json({ message: "Invite not found" });
         }
         const guestsForInvite = guests.filter((g) => g.invite_token === token);
-        const rsvpedIds = await getRsvpedGuestIds(token);
+        const rsvpResponses = await getRsvpResponsesByToken(token);
+        const rsvpedIds = new Set(rsvpResponses.keys());
         const venuePayments = await getVenuePaymentsByToken(token);
         logger_1.logger.debug("RSVP status loaded", {
             token,
@@ -174,11 +216,16 @@ router.get("/:token", async (req, res) => {
         const guestsWithRsvp = guestsForInvite.map((g) => {
             const val = g.accomodation_required ?? g.accommodation_required;
             const gid = String(g.guest_id ?? "");
-            const venue = venuePayments.get(gid);
+            const guestName = String(g.full_name ?? "");
+            const venue = resolveVenuePayment(gid, guestName, venuePayments);
+            const rsvp = rsvpResponses.get(gid);
             return {
                 ...g,
                 accomodation_required: hasAccommodation(val) ? "TRUE" : "FALSE",
                 has_rsvped: rsvpedIds.has(gid),
+                attending_wedding: rsvp?.attending_wedding ?? null,
+                attending_braai: rsvp?.attending_braai ?? null,
+                dietary_requirements: rsvp?.dietary_requirements ?? "",
                 cottage_number: venue?.cottage_number,
                 amount_owed: venue?.amount_owed,
                 payment_received: venue?.payment_received ?? false,
@@ -200,6 +247,7 @@ router.get("/:token", async (req, res) => {
             banking_details: websiteInfo.banking.formatted,
             song_requests,
             website_info: websiteInfo,
+            rsvp_lock_at: websiteInfo.site.rsvp_deadline || null,
         });
     }
     catch (err) {

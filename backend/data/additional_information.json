@@ -1,0 +1,32 @@
+[
+  {
+    "id": "1",
+    "title": "Gift",
+    "note": "Your presence at our wedding is truly the greatest gift we could ask for. However, should you wish to honour us with a gift, a contribution towards our future together would be sincerely appreciated. Thank you for celebrating this special day with us."
+  },
+  {
+    "id": "2",
+    "title": "Dress Code",
+    "note": "Dress to impress in your favourite summer formal attire! Ties are optional for the gentlemen, unless you're part of the immediate family and will be joining us for family photos. We kindly ask guests to avoid wearing baby blue, as this colour will be worn by our wedding party. "
+  },
+  {
+    "id": "3",
+    "title": "Children",
+    "note": "We love your little ones, however this will be an adults-only celebration. We kindly ask that no children attend."
+  },
+  {
+    "id": "4",
+    "title": "Bar",
+    "note": "Please note that a cash bar will be available on the day, offering a selection of drinks for your purchase as you celebrate with us."
+  },
+  {
+    "id": "5",
+    "title": "Plus Ones",
+    "note": "Attendance is strictly by invitation only. We kindly ask that no plus-ones are brought unless specifically included on your invitation."
+  },
+  {
+    "id": "6",
+    "title": "Shuttle Service",
+    "note": "For your convenience, a shuttle service will be available. The cost is R150 per person to and from the venue into Rawsonville, this can be arranged with Christo - his details can be found at the bottom of this page!"
+  }
+]

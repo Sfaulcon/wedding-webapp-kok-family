@@ -57,9 +57,13 @@ Add the required tabs to your spreadsheet. See [SHEETS_SETUP.md](SHEETS_SETUP.md
 - Invites
 - Guests
 - Venue_Payments
-- Website_Info
+- Site_Settings
+- Bank_Info
 - Food_Options
 - Story
+- Service_Program
+- Additional_Information
+- Braai_Details
 - Accommodation_Options
 - RSVPs
 - Song_Requests
@@ -78,7 +82,7 @@ Run **`npm run build`** before **`npm start`**. Start the process from the `back
 
 | Method | Path                 | Description                    |
 |--------|----------------------|--------------------------------|
-| GET    | `/api/website-info`  | Dress code, gifts, food, story, banking |
+| GET    | `/api/website-info`  | Food, story, service program, additional info, banking |
 | GET    | `/api/invite/:token` | Invite + guests + options      |
 | POST   | `/api/rsvp`          | Submit RSVP                    |
 | POST   | `/api/song-request`  | Submit song request            |
@@ -87,7 +91,7 @@ Run **`npm run build`** before **`npm start`**. Start the process from the `back
 
 - **On startup**: Full sync from Google Sheets to `data/*.json`
 - **Hourly**: Automatic sync via cron
-- **Writes (RSVP, song requests)**: Saved to JSON immediately, then queued for batched Sheet append with rate limiting (2s between API calls, batches of 20)
+- **Writes (RSVP, song requests)**: Saved to JSON immediately, then synced to the sheet in batches (RSVPs **update** the existing row for that guest when one exists)
 
 ## Data Files
 
@@ -96,9 +100,13 @@ JSON files in `data/` are written by the sync process:
 - `invites.json`
 - `guests.json`
 - `venue_payments.json`
-- `website_info.json`
+- `site_settings.json`
+- `bank_info.json`
 - `food_options.json`
 - `story.json`
+- `service_program.json`
+- `additional_information.json`
+- `braai_details.json`
 - `accommodation.json`
 - `rsvps_from_sheet.json`
 - `song_requests.json`

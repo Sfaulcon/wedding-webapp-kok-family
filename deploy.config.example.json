@@ -1,0 +1,12 @@
+{
+  "ApiUrl": "https://api.francoisandkaitlyn.co.za",
+  "SiteDomain": "francoisandkaitlyn.co.za",
+  "SshHost": "YOUR_SERVER_IP",
+  "SshUser": "deploy",
+  "SshPort": 22,
+  "SshKeyPath": "",
+  "RemotePath": "/var/www/francoisandkaitlyn",
+  "WwwPath": "/var/www/francoisandkaitlyn/www",
+  "ApiPath": "/var/www/francoisandkaitlyn/api",
+  "RemoteZipPath": "/tmp/francoisandkaitlyn-upload.zip"
+}

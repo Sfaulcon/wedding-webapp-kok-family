@@ -1,7 +1,7 @@
 import { Router } from "express";
 
 import { logger } from "../lib/logger";
-import { appendRSVPToJSON, type RSVPSubmission } from "../queue/rsvpQueue";
+import { saveRSVPToJSON, type RSVPSubmission } from "../queue/rsvpQueue";
 import { isValidToken, sanitizeString, LIMITS } from "../lib/validation";
 import { isGuestInInvite } from "../lib/validateGuest";
 
@@ -41,7 +41,7 @@ router.post("/", async (req, res) => {
         dietary_requirements: dietary ?? "",
       }],
     };
-    await appendRSVPToJSON(submission);
+    await saveRSVPToJSON(submission);
     logger.debug("RSVP saved", { invite_token, guest_id });
     res.json({ message: "RSVP saved successfully" });
   } catch (err) {

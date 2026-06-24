@@ -1,0 +1,25 @@
+# Main site — static React build + SPA fallback
+# Copy to /etc/nginx/sites-available/francoisandkaitlyn.co.za
+# Replace YOUR_DOMAIN and WWW_ROOT, then:
+#   sudo ln -s /etc/nginx/sites-available/francoisandkaitlyn.co.za /etc/nginx/sites-enabled/
+#   sudo nginx -t && sudo systemctl reload nginx
+#   sudo certbot --nginx -d francoisandkaitlyn.co.za -d www.francoisandkaitlyn.co.za
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name francoisandkaitlyn.co.za www.francoisandkaitlyn.co.za;
+
+    root /var/www/francoisandkaitlyn/www;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    location ~* \.(js|css|png|jpg|jpeg|gif|webp|svg|ico|woff2?)$ {
+        expires 7d;
+        add_header Cache-Control "public, immutable";
+        try_files $uri =404;
+    }
+}

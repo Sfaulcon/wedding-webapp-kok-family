@@ -3,7 +3,7 @@ import { loadWebsiteInfo } from "../lib/websiteInfo";
 
 const router = Router();
 
-// GET /api/website-info - public, no auth. Returns dress code, gifts, food options, story, banking.
+// GET /api/website-info - public, no auth. Returns food options, story, service program, additional info, banking.
 router.get("/", async (_req, res) => {
   try {
     const info = await loadWebsiteInfo();

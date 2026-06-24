@@ -35,7 +35,7 @@ router.post("/", async (req, res) => {
                     dietary_requirements: dietary ?? "",
                 }],
         };
-        await (0, rsvpQueue_1.appendRSVPToJSON)(submission);
+        await (0, rsvpQueue_1.saveRSVPToJSON)(submission);
         logger_1.logger.debug("RSVP saved", { invite_token, guest_id });
         res.json({ message: "RSVP saved successfully" });
     }

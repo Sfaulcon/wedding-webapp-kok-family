@@ -9,7 +9,7 @@ interface SectionCardProps {
  */
 const SectionCard: React.FC<SectionCardProps> = ({ children }) => (
   <div
-    className="rounded-xl px-6 py-6 md:px-8 md:py-7 mb-6 last:mb-0"
+    className="rounded-xl px-4 py-5 sm:px-6 sm:py-6 md:px-8 md:py-7 mb-6 last:mb-0"
     style={{
       background: "rgba(226, 228, 216, 0.5)",
       backdropFilter: "blur(10px)",

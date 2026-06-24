@@ -53,6 +53,11 @@ const generalLimiter = rateLimit({
 });
 app.use("/api", generalLimiter);
 
+// Health check for monitoring
+app.get("/api/health", (_req, res) => {
+  res.json({ status: "ok", timestamp: new Date().toISOString() });
+});
+
 // Stricter limit for write endpoints (RSVP, song request)
 const writeLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,

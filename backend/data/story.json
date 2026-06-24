@@ -1,8 +1,26 @@
 [
   {
     "Order": "1",
-    "Date": "2020",
-    "Title": "How We Met",
-    "Description": "Example story description"
+    "Date": " Mid 2021",
+    "Title": "The Set-up",
+    "Description": "In June 2021, we met at a games night with mutual friends — a night that was meant to be light-hearted and fun, but ended up marking the beginning of something much more meaningful. 1 August 2021 - we officially started dating. "
+  },
+  {
+    "Order": "2",
+    "Date": "Early 2025",
+    "Title": "Our Home",
+    "Description": "In January 2025, we moved in together, officially turning our two lives into one home, and life quickly became a mix of shared routines, inside jokes, and growing together in the best way."
+  },
+  {
+    "Order": "3",
+    "Date": "Mid 2025",
+    "Title": "The Proposal",
+    "Description": "Francois proposed on the 2nd August 2025 in a beautiful, heartfelt moment that marked the beginning of our next chapter together. And of course, I said YES!"
+  },
+  {
+    "Order": "4",
+    "Date": "End of 2026",
+    "Title": "The Big Day",
+    "Description": "And in December this year, we’ll end the year in the most meaningful way, celebrating our wedding day and the start of our forever."
   }
 ]

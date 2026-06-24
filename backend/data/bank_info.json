@@ -1,0 +1,22 @@
+[
+  {
+    "Item": "bank_name",
+    "Value": "ABSA"
+  },
+  {
+    "Item": "account_holder",
+    "Value": "K Faulkner"
+  },
+  {
+    "Item": "account_type",
+    "Value": "Cheque"
+  },
+  {
+    "Item": "account_number",
+    "Value": "9125133907"
+  },
+  {
+    "Item": "branch_code",
+    "Value": "632005"
+  }
+]

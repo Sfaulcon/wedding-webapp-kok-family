@@ -1,18 +1,23 @@
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
-import { User, Check, Music, UtensilsCrossed, ChevronLeft, ChevronRight, Building2, Banknote, CircleCheck, CreditCard, X } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { User, Check, Music, UtensilsCrossed, ChevronLeft, ChevronRight, ChevronDown, Building2, Banknote, CircleCheck, CreditCard } from "lucide-react";
 import Toggle from "./Toggle";
 import SectionCard from "./SectionCard";
-import AccommodationCards, { type AccommodationOption } from "./AccommodationCards";
+import InfoModal from "./InfoModal";
 import { API_BASE } from "../config";
+import { formatDisplayDate } from "../utils/formatDate";
+import type { BraaiDetails, InviteApiResponse } from "../App";
+import { BraaiDetailsPanel, hasBraaiContent } from "./BraaiDetailsPanel";
 
 type Guest = {
   guest_id: string;
   name: string;
   invited_wedding: boolean;
   invited_braai: boolean;
-  accomodation_required: boolean; // TRUE = need to arrange own, FALSE = has at venue
+  accomodation_required: boolean;
   has_rsvped?: boolean;
+  attending_wedding?: boolean | null;
+  attending_braai?: boolean | null;
+  dietary_requirements?: string;
   cottage_number?: string;
   amount_owed?: string;
   payment_received?: boolean;
@@ -20,7 +25,36 @@ type Guest = {
 
 type RsvpProps = {
   inviteToken: string | null;
+  inviteData: InviteApiResponse | null;
+  inviteLoading: boolean;
+  inviteError: string;
 };
+
+function parseAttendance(val: unknown): boolean | null {
+  if (val === true || val === false) return val;
+  if (val == null || val === "") return null;
+  const s = String(val).toUpperCase();
+  if (s === "YES" || s === "TRUE" || s === "1") return true;
+  if (s === "NO" || s === "FALSE" || s === "0") return false;
+  return null;
+}
+
+function applyGuestRsvpToForm(
+  guest: Guest,
+  setters: {
+    setAttendingWedding: (v: boolean | null) => void;
+    setAttendingBraai: (v: boolean | null) => void;
+    setDietary: (v: string) => void;
+  }
+) {
+  setters.setAttendingWedding(
+    guest.invited_wedding ? (guest.attending_wedding ?? null) : null
+  );
+  setters.setAttendingBraai(
+    guest.invited_braai ? (guest.attending_braai ?? null) : null
+  );
+  setters.setDietary(guest.dietary_requirements ?? "");
+}
 
 function pick<T>(obj: Record<string, unknown>, ...keys: string[]): T | undefined {
   const norm = (s: string) => s.toLowerCase().replace(/\s/g, "_");
@@ -31,9 +65,49 @@ function pick<T>(obj: Record<string, unknown>, ...keys: string[]): T | undefined
   return k ? (obj[k] as T) : undefined;
 }
 
-export default function Rsvp({ inviteToken }: RsvpProps) {
+function mapInviteGuests(data: InviteApiResponse): Guest[] {
+  return data.guests.map((g: Record<string, unknown>) => {
+    const paymentVal = g.payment_received ?? g.payment_recieved;
+    return {
+      guest_id: String(g.guest_id ?? ""),
+      name: String(g.full_name ?? ""),
+      invited_wedding: g.invited_wedding === "TRUE",
+      invited_braai: g.invited_braai === "TRUE",
+      accomodation_required: g.accomodation_required === "TRUE",
+      has_rsvped: Boolean(g.has_rsvped),
+      attending_wedding: parseAttendance(g.attending_wedding),
+      attending_braai: parseAttendance(g.attending_braai),
+      dietary_requirements: String(g.dietary_requirements ?? ""),
+      cottage_number: pick<string>(g, "cottage_number", "cottage", "cottage number") ?? undefined,
+      amount_owed: pick<string>(g, "amount_owed", "amount", "amount owed") ?? undefined,
+      payment_received: paymentVal === true || paymentVal === "TRUE" || String(paymentVal).toUpperCase() === "YES",
+    };
+  });
+}
+
+function shouldShowDietary(
+  guest: Guest,
+  attendingWedding: boolean | null,
+  attendingBraai: boolean | null
+): boolean {
+  if (!guest.invited_wedding && !guest.invited_braai) return false;
+
+  const weddingAttending = guest.invited_wedding && attendingWedding === true;
+  const braaiAttending = guest.invited_braai && attendingBraai === true;
+  if (weddingAttending || braaiAttending) return true;
+
+  const weddingDeclined = guest.invited_wedding && attendingWedding === false;
+  const braaiDeclined = guest.invited_braai && attendingBraai === false;
+
+  if (guest.invited_wedding && !guest.invited_braai && weddingDeclined) return false;
+  if (guest.invited_braai && !guest.invited_wedding && braaiDeclined) return false;
+  if (guest.invited_wedding && guest.invited_braai && weddingDeclined && braaiDeclined) return false;
+
+  return true;
+}
+
+export default function Rsvp({ inviteToken, inviteData, inviteLoading, inviteError }: RsvpProps) {
   const [guests, setGuests] = useState<Guest[]>([]);
-  const [accommodationOptions, setAccommodationOptions] = useState<AccommodationOption[]>([]);
   const [songRequests, setSongRequests] = useState<Array<{ song_title: string; artist?: string }>>([]);
   const [selectedGuest, setSelectedGuest] = useState<Guest | null>(null);
   const [bankingDetails, setBankingDetails] = useState<string>("TBD");
@@ -54,53 +128,46 @@ export default function Rsvp({ inviteToken }: RsvpProps) {
   const [songGuestId, setSongGuestId] = useState<string>("");
 
   const [lockAt, setLockAt] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [rsvpDeadline, setRsvpDeadline] = useState<string>("");
+  const [accommodationPaymentDeadline, setAccommodationPaymentDeadline] = useState<string>("");
+  const [braaiDetails, setBraaiDetails] = useState<BraaiDetails | null>(null);
   const [error, setError] = useState("");
+  const [submitError, setSubmitError] = useState("");
   const [successMessage, setSuccessMessage] = useState<"rsvp" | "song" | null>(null);
+  const [isSubmittingRsvp, setIsSubmittingRsvp] = useState(false);
+  const [isSubmittingSong, setIsSubmittingSong] = useState(false);
 
   const isLocked = lockAt ? new Date() > new Date(lockAt) : false;
 
   useEffect(() => {
     if (!inviteToken) {
       setError("Invalid invitation link.");
-      setLoading(false);
       return;
     }
+    if (inviteLoading) return;
+    if (inviteError) {
+      setError(inviteError);
+      return;
+    }
+    if (!inviteData) return;
 
-    fetch(`${API_BASE}/api/invite/${inviteToken}`)
-      .then((res) => {
-        if (!res.ok) throw new Error();
-        return res.json();
-      })
-      .then((data) => {
-        const mappedGuests = data.guests.map((g: Record<string, unknown>) => {
-          const paymentVal = g.payment_received ?? g.payment_recieved;
-          return {
-            guest_id: g.guest_id,
-            name: g.full_name,
-            invited_wedding: g.invited_wedding === "TRUE",
-            invited_braai: g.invited_braai === "TRUE",
-            accomodation_required: g.accomodation_required === "TRUE",
-            has_rsvped: Boolean(g.has_rsvped),
-            cottage_number: pick<string>(g, "cottage_number", "cottage", "cottage number") ?? undefined,
-            amount_owed: pick<string>(g, "amount_owed", "amount", "amount owed") ?? undefined,
-            payment_received: paymentVal === true || paymentVal === "TRUE" || String(paymentVal).toUpperCase() === "YES",
-          };
-        });
-        setGuests(mappedGuests);
-        setLockAt(data.rsvp_lock_at);
-        setAccommodationOptions(data.accommodation_options || []);
-        setBankingDetails(data.banking_details || "TBD");
-        setBanking(data.website_info?.banking ?? null);
-        setSongRequests(data.song_requests || []);
-        const firstGuestId = mappedGuests[0]?.guest_id ?? "";
-        setSongGuestId(firstGuestId);
-      })
-      .catch(() => setError("We couldn't find your invitation."))
-      .finally(() => setLoading(false));
-  }, [inviteToken]);
+    const mappedGuests = mapInviteGuests(inviteData);
+    setGuests(mappedGuests);
+    setLockAt(inviteData.rsvp_lock_at);
+    setRsvpDeadline(inviteData.website_info?.site?.rsvp_deadline ?? "");
+    setAccommodationPaymentDeadline(
+      inviteData.website_info?.site?.accomodation_payment_deadline ?? ""
+    );
+    setBraaiDetails(inviteData.website_info?.braai_details ?? null);
+    setBankingDetails(inviteData.banking_details || "TBD");
+    setBanking(inviteData.website_info?.banking ?? null);
+    setSongRequests(inviteData.song_requests || []);
+    setSongGuestId(mappedGuests[0]?.guest_id ?? "");
+    setError("");
+  }, [inviteToken, inviteData, inviteLoading, inviteError]);
 
   const handleGuestSelect = (guest: Guest) => {
+    setSubmitError("");
     if (selectedGuest?.guest_id === guest.guest_id) {
       setSelectedGuest(null);
       setAttendingWedding(null);
@@ -108,67 +175,101 @@ export default function Rsvp({ inviteToken }: RsvpProps) {
       setDietary("");
     } else {
       setSelectedGuest(guest);
-      setAttendingWedding(null);
-      setAttendingBraai(null);
-      setDietary("");
+      applyGuestRsvpToForm(guest, {
+        setAttendingWedding,
+        setAttendingBraai,
+        setDietary,
+      });
     }
   };
 
   const submit = async () => {
-    if (!selectedGuest || !inviteToken) return;
+    if (!selectedGuest || !inviteToken || isSubmittingRsvp) return;
 
-    const res = await fetch(`${API_BASE}/api/rsvp`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        invite_token: inviteToken,
-        guest_id: selectedGuest.guest_id,
-        attending_wedding: selectedGuest.invited_wedding ? attendingWedding : null,
-        attending_braai: selectedGuest.invited_braai ? attendingBraai : null,
-        dietary_requirements: dietary,
-      }),
-    });
+    setSubmitError("");
+    setIsSubmittingRsvp(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/rsvp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          invite_token: inviteToken,
+          guest_id: selectedGuest.guest_id,
+          attending_wedding: selectedGuest.invited_wedding ? attendingWedding : null,
+          attending_braai: selectedGuest.invited_braai ? attendingBraai : null,
+          dietary_requirements: dietary,
+        }),
+      });
 
-    if (res.ok) {
-      setGuests((prev) =>
-        prev.map((g) =>
-          g.guest_id === selectedGuest.guest_id ? { ...g, has_rsvped: true } : g
-        )
-      );
-      setSuccessMessage("rsvp");
-    } else {
-      alert("Something went wrong. Please try again.");
+      if (res.ok) {
+        setGuests((prev) =>
+          prev.map((g) =>
+            g.guest_id === selectedGuest.guest_id
+              ? {
+                  ...g,
+                  has_rsvped: true,
+                  attending_wedding: selectedGuest.invited_wedding ? attendingWedding : null,
+                  attending_braai: selectedGuest.invited_braai ? attendingBraai : null,
+                  dietary_requirements: dietary,
+                }
+              : g
+          )
+        );
+        setSuccessMessage("rsvp");
+      } else {
+        setSubmitError("Something went wrong saving your RSVP. Please try again.");
+      }
+    } catch {
+      setSubmitError("Something went wrong saving your RSVP. Please try again.");
+    } finally {
+      setIsSubmittingRsvp(false);
     }
   };
 
   const submitSongRequest = async () => {
-    if (!inviteToken || !songTitle.trim() || !songGuestId) return;
+    if (!inviteToken || !songTitle.trim() || !songGuestId || isSubmittingSong) return;
 
-    const res = await fetch(`${API_BASE}/api/song-request`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        invite_token: inviteToken,
-        guest_id: songGuestId,
-        song_title: songTitle.trim(),
-        artist: songArtist.trim(),
-      }),
-    });
+    setSubmitError("");
+    setIsSubmittingSong(true);
+    try {
+      const res = await fetch(`${API_BASE}/api/song-request`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          invite_token: inviteToken,
+          guest_id: songGuestId,
+          song_title: songTitle.trim(),
+          artist: songArtist.trim(),
+        }),
+      });
 
-    if (res.ok) {
-      setSongRequests((prev) => [
-        ...prev,
-        { song_title: songTitle.trim(), artist: songArtist.trim() || undefined },
-      ]);
-      setSongTitle("");
-      setSongArtist("");
-      setSuccessMessage("song");
-    } else {
-      alert("Something went wrong. Please try again.");
+      if (res.ok) {
+        setSongRequests((prev) => [
+          ...prev,
+          { song_title: songTitle.trim(), artist: songArtist.trim() || undefined },
+        ]);
+        setSongTitle("");
+        setSongArtist("");
+        setSuccessMessage("song");
+      } else {
+        setSubmitError("Something went wrong sending your song request. Please try again.");
+      }
+    } catch {
+      setSubmitError("Something went wrong sending your song request. Please try again.");
+    } finally {
+      setIsSubmittingSong(false);
     }
   };
 
-  if (loading) {
+  if (!inviteToken) {
+    return (
+      <div className="text-center py-16" style={{ color: "#8F4930" }}>
+        Invalid invitation link.
+      </div>
+    );
+  }
+
+  if (inviteLoading) {
     return (
       <div
         className="text-center py-16 font-light animate-gentle-pulse"
@@ -187,17 +288,47 @@ export default function Rsvp({ inviteToken }: RsvpProps) {
     );
   }
 
+  const showDietary =
+    selectedGuest &&
+    shouldShowDietary(selectedGuest, attendingWedding, attendingBraai);
+
+  const showWeddingSection = (guest: Guest) =>
+    guest.invited_wedding || Boolean(guest.cottage_number || guest.amount_owed);
+
+  const showBraaiSection = (guest: Guest) => guest.invited_braai;
+
+  const showDietaryInWedding = (guest: Guest) =>
+    Boolean(showDietary && (guest.invited_wedding || guest.cottage_number || guest.amount_owed));
+
+  const showDietaryInBraai = (guest: Guest) =>
+    Boolean(
+      showDietary &&
+        guest.invited_braai &&
+        !guest.invited_wedding &&
+        !guest.cottage_number &&
+        !guest.amount_owed
+    );
+
   return (
     <>
       <SectionCard>
       <section>
         <h2
-          className="text-2xl font-serif text-center mb-6 animate-fade-in-up flex items-center justify-center gap-2"
+          className="text-2xl font-serif text-center mb-2 animate-fade-in-up flex items-center justify-center gap-2"
           style={{ color: "#343516", animationDelay: "150ms" }}
         >
           <User size={26} style={{ color: "#8F4930" }} strokeWidth={2} />
           Kindly Respond
         </h2>
+        {rsvpDeadline && (
+          <p
+            className="text-center text-sm md:text-base mb-6 font-medium"
+            style={{ color: "#8F4930" }}
+          >
+            Please RSVP by {formatDisplayDate(rsvpDeadline)}
+          </p>
+        )}
+        {!rsvpDeadline && <div className="mb-6" />}
 
         {isLocked && (
           <div
@@ -208,8 +339,20 @@ export default function Rsvp({ inviteToken }: RsvpProps) {
           </div>
         )}
 
-        <div className="space-y-3 mb-8">
-          {guests.map((guest, idx) => (
+        {submitError && (
+          <div
+            role="alert"
+            className="mb-6 p-4 rounded-xl text-center text-sm shadow-sm"
+            style={{ color: "#8F4930", backgroundColor: "rgba(143, 73, 48, 0.08)" }}
+          >
+            {submitError}
+          </div>
+        )}
+
+        <div className="space-y-3">
+          {guests.map((guest, idx) => {
+            const isExpanded = selectedGuest?.guest_id === guest.guest_id;
+            return (
             <div
               key={guest.guest_id}
               className="rounded-lg overflow-hidden animate-fade-in-up"
@@ -217,14 +360,19 @@ export default function Rsvp({ inviteToken }: RsvpProps) {
             >
               <button
                 type="button"
+                aria-expanded={isExpanded}
+                aria-controls={`guest-panel-${guest.guest_id}`}
+                disabled={isLocked}
                 onClick={() => !isLocked && handleGuestSelect(guest)}
-                className={`w-full text-left p-4 rounded-lg border transition-all duration-300 selectable-3d shadow-sm ${
-                  selectedGuest?.guest_id === guest.guest_id
-                    ? "rounded-b-none text-white selected"
+                className={`rsvp-guest-btn w-full text-left rounded-lg border transition-colors duration-200 shadow-sm ${
+                  isLocked ? "cursor-not-allowed opacity-80" : ""
+                } ${
+                  isExpanded
+                    ? "rounded-b-none text-white"
                     : "text-[#343516] hover:border-[#8F4930]/50"
                 }`}
                 style={
-                  selectedGuest?.guest_id === guest.guest_id
+                  isExpanded
                     ? { backgroundColor: "#343516", borderColor: "#343516" }
                     : {
                         background: "rgba(226, 228, 216, 0.6)",
@@ -235,164 +383,146 @@ export default function Rsvp({ inviteToken }: RsvpProps) {
                 }
               >
                 <span className="flex items-center justify-between gap-3">
-                  <span className="flex flex-col items-start gap-0.5">
-                    <span className="flex items-center gap-2">
-                      <User size={16} className="flex-shrink-0 opacity-70" />
-                      {guest.name}
+                  <span className="flex flex-col items-start gap-0.5 min-w-0 flex-1">
+                    <span className="rsvp-guest-name flex items-center gap-2">
+                      <User size={17} className="flex-shrink-0 opacity-70" aria-hidden />
+                      <span className="truncate">{guest.name}</span>
                     </span>
                     {guest.cottage_number && (
                       <span
-                        className={`text-xs font-medium ${selectedGuest?.guest_id === guest.guest_id ? "text-white/90" : ""}`}
-                        style={selectedGuest?.guest_id !== guest.guest_id ? { color: "#8F4930" } : undefined}
+                        className={`text-xs font-medium ${isExpanded ? "text-white/90" : ""}`}
+                        style={!isExpanded ? { color: "#8F4930" } : undefined}
                       >
                         Cottage {guest.cottage_number}
                       </span>
                     )}
+                    {!guest.has_rsvped && !isLocked && (
+                      <span
+                        className={`text-xs italic ${isExpanded ? "text-white/75" : "opacity-70"}`}
+                        style={!isExpanded ? { color: "#8F4930" } : undefined}
+                      >
+                        Not yet responded
+                      </span>
+                    )}
                   </span>
-                  {guest.has_rsvped && (
-                    <span
-                      className={`flex-shrink-0 ${selectedGuest?.guest_id === guest.guest_id ? "text-white" : ""}`}
-                      style={selectedGuest?.guest_id !== guest.guest_id ? { color: "#8F4930" } : undefined}
+                  <span className="flex items-center gap-2 flex-shrink-0">
+                    {guest.has_rsvped && (
+                      <span
+                        className={`flex items-center gap-1 text-xs font-medium ${isExpanded ? "text-white" : ""}`}
+                        style={!isExpanded ? { color: "#8F4930" } : undefined}
+                      >
+                        <Check size={18} strokeWidth={2.5} aria-hidden />
+                        <span className="sr-only">RSVP submitted</span>
+                        <span aria-hidden className="hidden sm:inline">Responded</span>
+                      </span>
+                    )}
+                    <ChevronDown
+                      size={20}
+                      strokeWidth={2}
                       aria-hidden
-                    >
-                      <Check size={20} strokeWidth={2.5} />
-                    </span>
-                  )}
+                      className={`flex-shrink-0 opacity-70 transition-transform duration-200 ${
+                        isExpanded ? "rotate-180 text-white" : ""
+                      }`}
+                      style={!isExpanded ? { color: "#8F4930" } : undefined}
+                    />
+                  </span>
                 </span>
               </button>
 
-              {selectedGuest?.guest_id === guest.guest_id && (
+              {isExpanded && (
                 <div
-                  className="px-4 pt-4 pb-4 rounded-b-lg border border-t-0 space-y-5 animate-expand-in glass-subtle"
+                  id={`guest-panel-${guest.guest_id}`}
+                  className="px-3 sm:px-4 pt-3 sm:pt-4 pb-4 rounded-b-lg border border-t-0 space-y-4 animate-expand-in glass-subtle"
                   style={{ borderColor: "#343516" }}
                 >
-                  {/* Venue accommodation info: cottage, amount owed, payment status, banking */}
-                  {(guest.cottage_number || guest.amount_owed) && (
-                    <div className="p-3 rounded-xl text-sm space-y-2 glass">
-                      <p className="font-medium flex items-center gap-2" style={{ color: "#343516" }}>
-                        <Building2 size={16} style={{ color: "#8F4930" }} strokeWidth={2} />
-                        {guest.cottage_number ? `Cottage ${guest.cottage_number}` : "Venue accommodation"}
-                      </p>
-                      {guest.amount_owed && (
-                        <p className="flex items-center gap-2" style={{ color: "#8F4930" }}>
-                          <Banknote size={14} strokeWidth={2} />
-                          Amount due: ZAR {guest.amount_owed}
-                        </p>
+                  {showWeddingSection(guest) && (
+                    <EventSection title="Wedding RSVP">
+                      {(guest.cottage_number || guest.amount_owed) && (
+                        <VenueAccommodationBlock
+                          guest={guest}
+                          accommodationPaymentDeadline={accommodationPaymentDeadline}
+                          banking={banking}
+                          bankingDetails={bankingDetails}
+                        />
                       )}
-                      <p className="flex items-center gap-2 text-xs font-medium" style={{ color: guest.payment_received ? "#22c55e" : "#8F4930" }}>
-                        {guest.payment_received ? (
-                          <>
-                            <CircleCheck size={14} strokeWidth={2} />
-                            Payment received
-                          </>
-                        ) : (
-                          <>Payment pending</>
-                        )}
-                      </p>
-                      <div className="space-y-1.5 pt-1 border-t border-[#343516]/20">
-                        <p className="text-xs font-semibold flex items-center gap-2" style={{ color: "#343516" }}>
-                          <CreditCard size={12} style={{ color: "#8F4930" }} strokeWidth={2} />
-                          Banking details
-                        </p>
-                        {banking &&
-                        banking.bank_name &&
-                        banking.bank_name !== "TBD" &&
-                        banking.account_holder &&
-                        banking.account_holder !== "TBD" &&
-                        banking.account_number &&
-                        banking.account_number !== "TBD" ? (
-                          <div className="text-xs space-y-1" style={{ color: "#343516" }}>
-                            <p>Bank: {banking.bank_name}</p>
-                            <p>Account holder: {banking.account_holder}</p>
-                            {banking.account_type && banking.account_type !== "TBD" && (
-                              <p>Account type: {banking.account_type}</p>
-                            )}
-                            <p>Account number: {banking.account_number}</p>
-                            {banking.branch_code && banking.branch_code !== "TBD" && (
-                              <p>Branch code: {banking.branch_code}</p>
-                            )}
-                          </div>
-                        ) : (
-                          <p className="text-xs opacity-90" style={{ color: "#343516" }}>
-                            {bankingDetails === "TBD"
-                              ? "Banking details to be confirmed."
-                              : bankingDetails}
-                          </p>
-                        )}
-                      </div>
-                    </div>
+
+                      {guest.invited_wedding && (
+                        <Toggle
+                          label="Wedding"
+                          prompt="Will you be attending the wedding?"
+                          value={attendingWedding}
+                          setValue={setAttendingWedding}
+                          disabled={isLocked}
+                        />
+                      )}
+
+                      {showDietaryInWedding(guest) && (
+                        <DietaryField
+                          guestId={guest.guest_id}
+                          dietary={dietary}
+                          setDietary={setDietary}
+                          disabled={isLocked}
+                        />
+                      )}
+                    </EventSection>
                   )}
 
-                  {guest.invited_wedding && (
-                    <Toggle
-                      label="Wedding"
-                      value={attendingWedding}
-                      setValue={setAttendingWedding}
-                      disabled={isLocked}
-                    />
-                  )}
+                  {showBraaiSection(guest) && (
+                    <EventSection title="BRAAI RSVP">
+                      {braaiDetails && hasBraaiContent(braaiDetails) && (
+                        <div className="modal-card">
+                          <BraaiDetailsPanel details={braaiDetails} />
+                        </div>
+                      )}
 
-                  {guest.invited_braai && (
-                    <Toggle
-                      label="Braai"
-                      value={attendingBraai}
-                      setValue={setAttendingBraai}
-                      disabled={isLocked}
-                    />
-                  )}
+                      <Toggle
+                        label="Braai"
+                        prompt="Will you be attending the braai?"
+                        value={attendingBraai}
+                        setValue={setAttendingBraai}
+                        disabled={isLocked}
+                      />
 
-                  <div>
-                    <label
-                      htmlFor={`dietary-${guest.guest_id}`}
-                      className="block mb-2 font-medium flex items-center gap-2"
-                      style={{ color: "#343516" }}
-                    >
-                      <UtensilsCrossed size={16} style={{ color: "#8F4930" }} strokeWidth={2} />
-                      Dietary requirements
-                    </label>
-                    <textarea
-                      id={`dietary-${guest.guest_id}`}
-                      disabled={isLocked}
-                      value={dietary}
-                      onChange={(e) => setDietary(e.target.value)}
-                      placeholder="Allergies, preferences, etc."
-                      className="w-full rounded-xl px-4 py-3 min-h-[100px] focus:outline-none focus:ring-2 focus:ring-[#8F4930]/40 focus:border-transparent disabled:opacity-60 selectable-3d focus:-translate-y-0.5 transition-all duration-200 shadow-sm glass-subtle"
-                      style={{ color: "#343516" }}
-                    />
-                  </div>
+                      {showDietaryInBraai(guest) && (
+                        <DietaryField
+                          guestId={guest.guest_id}
+                          dietary={dietary}
+                          setDietary={setDietary}
+                          disabled={isLocked}
+                        />
+                      )}
+                    </EventSection>
+                  )}
 
                   <button
                     type="button"
-                    disabled={isLocked}
+                    disabled={isLocked || isSubmittingRsvp}
                     onClick={submit}
-                    className={`w-full py-3.5 rounded-lg transition-all duration-200 font-medium selectable-3d shadow-sm ${
-                      isLocked ? "cursor-not-allowed" : "text-white hover:opacity-90"
+                    className={`rsvp-primary-btn ${
+                      isLocked || isSubmittingRsvp ? "rsvp-primary-btn--disabled" : "rsvp-primary-btn--active"
                     }`}
-                    style={
-                      isLocked
-                        ? { backgroundColor: "#CCB89D", color: "#343516" }
-                        : { backgroundColor: "#343516" }
-                    }
                   >
-                    {isLocked ? "RSVP Closed" : "Save RSVP"}
+                    {isLocked ? "RSVP Closed" : isSubmittingRsvp ? "Saving…" : "Save RSVP"}
                   </button>
                 </div>
               )}
             </div>
-          ))}
+          );
+          })}
         </div>
-      </section>
-      </SectionCard>
 
-      <SectionCard>
-      {/* Song requests - own section above accommodation */}
-      <section>
-        <h3 className="text-xl font-serif text-center mb-4 flex items-center justify-center gap-2" style={{ color: "#343516" }}>
-          <Music size={22} style={{ color: "#8F4930" }} strokeWidth={2} />
+        <div
+          className="my-8 border-t"
+          style={{ borderColor: "rgba(52, 53, 22, 0.12)" }}
+          aria-hidden
+        />
+
+        <section>
+        <h3 className="text-lg font-serif text-center mb-4 flex items-center justify-center gap-2" style={{ color: "#343516" }}>
+          <Music size={20} style={{ color: "#8F4930" }} strokeWidth={2} />
           Song Requests
         </h3>
 
-        {/* Existing requests - vertical list, 3 at a time */}
         {songRequests.length > 0 && (
           <div className="mb-6">
             <p className="text-sm mb-3" style={{ color: "#8F4930" }}>
@@ -402,17 +532,16 @@ export default function Rsvp({ inviteToken }: RsvpProps) {
           </div>
         )}
 
-        {/* Add new request form */}
         <div className="space-y-3">
-          <label className="block font-medium flex items-center gap-2" style={{ color: "#343516" }}>
+          <label htmlFor="song-guest" className="block text-sm font-medium flex items-center gap-2" style={{ color: "#343516" }}>
             <Music size={16} style={{ color: "#8F4930" }} strokeWidth={2} />
             Add a song
           </label>
           <select
+            id="song-guest"
             value={songGuestId}
             onChange={(e) => setSongGuestId(e.target.value)}
-            className="w-full rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#8F4930]/40 glass-subtle"
-            style={{ color: "#343516" }}
+            className="rsvp-field text-sm"
           >
             {guests.map((g) => (
               <option key={g.guest_id} value={g.guest_id}>
@@ -420,89 +549,187 @@ export default function Rsvp({ inviteToken }: RsvpProps) {
               </option>
             ))}
           </select>
-          <div className="flex gap-2 flex-wrap">
+          <div className="flex flex-col sm:flex-row gap-2">
             <input
               type="text"
               placeholder="Song title"
               value={songTitle}
               onChange={(e) => setSongTitle(e.target.value)}
-              className="flex-1 min-w-[120px] rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#8F4930]/40 glass-subtle"
-              style={{ color: "#343516" }}
+              className="rsvp-field text-sm sm:flex-1"
             />
             <input
               type="text"
               placeholder="Artist (optional)"
               value={songArtist}
               onChange={(e) => setSongArtist(e.target.value)}
-              className="flex-1 min-w-[120px] rounded-xl px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#8F4930]/40 glass-subtle"
-              style={{ color: "#343516" }}
+              className="rsvp-field text-sm sm:flex-1"
             />
           </div>
           <button
             type="button"
-            disabled={!songTitle.trim()}
+            disabled={!songTitle.trim() || isSubmittingSong}
             onClick={submitSongRequest}
-            className="btn-song-request py-2 px-4 rounded-xl text-sm font-medium transition-all disabled:opacity-50"
+            className="rsvp-secondary-btn btn-song-request disabled:opacity-50"
           >
-            Add song request
+            {isSubmittingSong ? "Sending…" : "Add song request"}
           </button>
         </div>
+        </section>
       </section>
       </SectionCard>
 
-      {guests.some((g) => g.accomodation_required) && (
-        <SectionCard>
-          <AccommodationCards options={accommodationOptions} />
-        </SectionCard>
-      )}
-
-      {successMessage &&
-        createPortal(
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-live="polite"
-            className="fixed inset-0 flex items-center justify-center p-4 bg-black/50 animate-fade-in"
-            style={{ zIndex: 99999 }}
-            onClick={() => setSuccessMessage(null)}
-          >
-            <div
-              className="relative max-w-sm w-full rounded-2xl p-8 shadow-xl animate-fade-in-scale flex flex-col items-center text-center"
-              style={{
-                background: "rgba(204, 184, 157, 0.9)",
-                backdropFilter: "blur(12px)",
-                WebkitBackdropFilter: "blur(12px)",
-                border: "1px solid rgba(255, 255, 255, 0.4)",
-                boxShadow: "0 25px 50px -12px rgba(52, 53, 22, 0.25)",
-              }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <button
-                type="button"
-                onClick={() => setSuccessMessage(null)}
-                aria-label="Close"
-                className="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/10 transition-colors"
-              >
-                <X size={20} strokeWidth={2} style={{ color: "#343516" }} />
-              </button>
-              <CircleCheck size={48} className="mb-4" style={{ color: "#22c55e" }} strokeWidth={2} />
-              <h3 className="text-xl font-serif mb-2" style={{ color: "#343516" }}>
-                Thank you!
-              </h3>
-              <p className="text-sm leading-relaxed" style={{ color: "#343516" }}>
-                {successMessage === "rsvp"
-                  ? "Your response has been sent. We look forward to celebrating with you."
-                  : "Your song request has been sent. We can't wait to hear it!"}
-              </p>
-            </div>
-          </div>,
-          document.body
-        )}
+      <InfoModal
+        open={successMessage !== null}
+        onClose={() => setSuccessMessage(null)}
+        title="Thank you!"
+        size="sm"
+        align="center"
+        ariaLive="polite"
+      >
+        <div className="modal-success-icon">
+          <CircleCheck size={44} strokeWidth={2} />
+        </div>
+        <p className="modal-prose">
+          {successMessage === "rsvp"
+            ? "Your response has been sent. We look forward to celebrating with you."
+            : "Your song request has been sent. We can't wait to hear it!"}
+        </p>
+      </InfoModal>
     </>
   );
 }
 
 const ITEMS_PER_PAGE = 3;
+
+function EventSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="rsvp-section space-y-4">
+      <h4 className="rsvp-section-title">{title}</h4>
+      <div className="space-y-4">{children}</div>
+    </div>
+  );
+}
+
+function DietaryField({
+  guestId,
+  dietary,
+  setDietary,
+  disabled,
+}: {
+  guestId: string;
+  dietary: string;
+  setDietary: (v: string) => void;
+  disabled: boolean;
+}) {
+  return (
+    <div>
+      <label
+        htmlFor={`dietary-${guestId}`}
+        className="block mb-2 text-sm font-medium flex items-center gap-2"
+        style={{ color: "#343516" }}
+      >
+        <UtensilsCrossed size={16} style={{ color: "#8F4930" }} strokeWidth={2} />
+        Dietary requirements
+      </label>
+      <textarea
+        id={`dietary-${guestId}`}
+        disabled={disabled}
+        value={dietary}
+        onChange={(e) => setDietary(e.target.value)}
+        placeholder="Allergies, preferences, etc."
+        className="rsvp-field rsvp-field--textarea text-sm disabled:opacity-60"
+      />
+    </div>
+  );
+}
+
+function VenueAccommodationBlock({
+  guest,
+  accommodationPaymentDeadline,
+  banking,
+  bankingDetails,
+}: {
+  guest: Guest;
+  accommodationPaymentDeadline: string;
+  banking: {
+    bank_name?: string;
+    account_holder?: string;
+    account_type?: string;
+    account_number?: string;
+    branch_code?: string;
+  } | null;
+  bankingDetails: string;
+}) {
+  return (
+    <div className="p-3 rounded-xl text-sm space-y-2 glass">
+      <p className="font-medium flex items-center gap-2" style={{ color: "#343516" }}>
+        <Building2 size={16} style={{ color: "#8F4930" }} strokeWidth={2} />
+        {guest.cottage_number ? `Cottage ${guest.cottage_number}` : "Venue accommodation"}
+      </p>
+      {guest.amount_owed && (
+        <p className="flex items-center gap-2" style={{ color: "#8F4930" }}>
+          <Banknote size={14} strokeWidth={2} />
+          Amount due: ZAR {guest.amount_owed}
+        </p>
+      )}
+      {accommodationPaymentDeadline && (
+        <p className="text-xs font-medium" style={{ color: "#343516" }}>
+          Payment due by {formatDisplayDate(accommodationPaymentDeadline)}
+        </p>
+      )}
+      <p
+        className="flex items-center gap-2 text-xs font-medium"
+        style={{ color: guest.payment_received ? "#22c55e" : "#8F4930" }}
+      >
+        {guest.payment_received ? (
+          <>
+            <CircleCheck size={14} strokeWidth={2} />
+            Payment received
+          </>
+        ) : (
+          <>Payment pending</>
+        )}
+      </p>
+      <div className="space-y-1.5 pt-1 border-t border-[#343516]/20">
+        <p className="text-xs font-semibold flex items-center gap-2" style={{ color: "#343516" }}>
+          <CreditCard size={12} style={{ color: "#8F4930" }} strokeWidth={2} />
+          Banking details
+        </p>
+        {banking &&
+        banking.bank_name &&
+        banking.bank_name !== "TBD" &&
+        banking.account_holder &&
+        banking.account_holder !== "TBD" &&
+        banking.account_number &&
+        banking.account_number !== "TBD" ? (
+          <div className="text-xs space-y-1" style={{ color: "#343516" }}>
+            <p>Bank: {banking.bank_name}</p>
+            <p>Account holder: {banking.account_holder}</p>
+            {banking.account_type && banking.account_type !== "TBD" && (
+              <p>Account type: {banking.account_type}</p>
+            )}
+            <p>Account number: {banking.account_number}</p>
+            {banking.branch_code && banking.branch_code !== "TBD" && (
+              <p>Branch code: {banking.branch_code}</p>
+            )}
+          </div>
+        ) : (
+          <p className="text-xs opacity-90" style={{ color: "#343516" }}>
+            {bankingDetails === "TBD"
+              ? "Banking details to be confirmed."
+              : bankingDetails}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function SongRequestList({ requests }: { requests: Array<{ song_title: string; artist?: string }> }) {
   const [page, setPage] = useState(0);

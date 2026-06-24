@@ -1,26 +1,56 @@
 [
   {
+    "name": "Springsteen Cabins Rawsonville",
+    "distance": "7.2km",
+    "url": "Springsteen Cabins",
+    "notes": ""
+  },
+  {
+    "name": "Eensgevonden Vineyard Cottages",
+    "distance": "11.7 km",
+    "url": "Goldene Osterhase Figur Als Tischdekoration",
+    "notes": ""
+  },
+  {
+    "name": "Stay at Goudyn",
+    "distance": "13.1 km",
+    "url": "Stay at Goudyn",
+    "notes": ""
+  },
+  {
     "name": "Rawsonville Guest House",
     "distance": "13.3 km",
-    "url": "https://www.rawsonvillehouse.co.za/",
+    "url": "Rawsonville House",
     "notes": ""
   },
   {
     "name": "Die Heemhuis Self Catering Guest House",
     "distance": "13.9 km",
-    "url": "https://www.lekkeslaap.co.za/accommodation/die-heemhuis",
+    "url": "Die Heemhuis | LekkeSlaap",
+    "notes": ""
+  },
+  {
+    "name": "Sutherland House",
+    "distance": "14 km",
+    "url": "Sutherland Guest House | LekkeSlaap",
     "notes": ""
   },
   {
     "name": "La Bri Guest House Rawsonville",
     "distance": "15.5 km",
-    "url": "https://www.lekkeslaap.co.za/accommodation/la-bri",
+    "url": "La Bri Guest House | LekkeSlaap",
     "notes": ""
   },
   {
     "name": "Picardi Place",
     "distance": "18.3 km",
-    "url": "https://www.picardiplace.co.za/",
+    "url": "Picardi Place",
+    "notes": ""
+  },
+  {
+    "name": "Die Eike Guest House",
+    "distance": "18.7 km",
+    "url": "Die Eike",
     "notes": ""
   },
   {
@@ -30,117 +60,87 @@
     "notes": ""
   },
   {
-    "name": "Stay at Goudyn",
-    "distance": "13.1 km",
-    "url": "https://stayatgoudyn.co.za/",
-    "notes": ""
-  },
-  {
-    "name": "Springsteen Cabins Rawsonville",
-    "distance": "7.2 km",
-    "url": "https://springsteencabins.com/",
-    "notes": ""
-  },
-  {
-    "name": "Eensgevonden Vineyard Cottages",
-    "distance": "11.7 km",
-    "url": "https://eensgevonden.co.za/",
-    "notes": ""
-  },
-  {
-    "name": "Sutherland House",
-    "distance": "14 km",
-    "url": "https://www.lekkeslaap.co.za/accommodation/sutherland-guest-house",
-    "notes": ""
-  },
-  {
-    "name": "Die Eike Guest House",
-    "distance": "18.7 km",
-    "url": "https://www.dieeike.co.za/",
+    "name": "Wykeham Lodge",
+    "distance": "23.5 km",
+    "url": "Wykeham Lodge",
     "notes": ""
   },
   {
     "name": "Grietjiesdrif Gastehuis",
     "distance": "23.8km",
-    "url": "https://grietjiesdrif.com/",
-    "notes": ""
-  },
-  {
-    "name": "Slanghoek Mountain Resort",
-    "distance": "25.2 km",
-    "url": "https://www.slanghoekresort.co.za/",
-    "notes": ""
-  },
-  {
-    "name": "The Habit Guesthouse",
-    "distance": "24.2 km",
-    "url": "https://www.thehabit.co.za/",
+    "url": "Grietjiesdrif",
     "notes": ""
   },
   {
     "name": "Avignon House & Cafe",
     "distance": "24 km",
-    "url": "https://www.avignonhouse.co.za/",
-    "notes": ""
-  },
-  {
-    "name": "Wykeham Lodge",
-    "distance": "23.5 km",
-    "url": "https://www.wykehamlodge.co.za/",
+    "url": "Avignon House & Café",
     "notes": ""
   },
   {
     "name": "Suites on 74",
     "distance": "24.1 km",
-    "url": "https://www.lekkeslaap.co.za/accommodation/suites-on-74",
+    "url": "Suites on 74 | LekkeSlaap",
     "notes": ""
   },
   {
-    "name": "Linge Longa",
-    "distance": "24.6 km",
-    "url": "https://lingelonga.co.za/",
-    "notes": ""
-  },
-  {
-    "name": "Karoo Poort Guesthouse",
-    "distance": "25.1 km",
-    "url": "https://karoopoortguesthouse.co.za/",
+    "name": "The Habit Guesthouse",
+    "distance": "24.2 km",
+    "url": "Guest House and Self-Catering Accommodation in Worcester",
     "notes": ""
   },
   {
     "name": "Beckhuis",
     "distance": "24.4 km",
-    "url": "https://beckhuis.co.za/",
+    "url": "Beckhuis",
     "notes": ""
   },
   {
-    "name": "Cumberland Hotel & Conference Centre",
-    "distance": "24.9 km",
-    "url": "https://www.cumberland.co.za/",
+    "name": "Linge Longa",
+    "distance": "24.6 km",
+    "url": "Linge Longa",
     "notes": ""
   },
   {
     "name": "The Prime Spot",
     "distance": "24.7 km",
-    "url": "https://www.theprimespot.co.za/",
+    "url": "The Prime Spot",
     "notes": ""
   },
   {
-    "name": "Becketts Bliss",
-    "distance": "25 km",
-    "url": "https://beckettsbliss.co.za/",
+    "name": "Cumberland Hotel & Conference Centre",
+    "distance": "24.9 km",
+    "url": "Cumberland Hotel Worcester",
     "notes": ""
   },
   {
     "name": "Church Street Lodge",
     "distance": "24.9 km",
-    "url": "https://churchst.co.za/main/",
+    "url": "Church Street Lodge",
     "notes": ""
   },
   {
     "name": "Oak Tree Manor",
     "distance": "24.9 km",
-    "url": "https://oaktreemanor.co.za/",
+    "url": "Oaktree Manor Guest House",
+    "notes": ""
+  },
+  {
+    "name": "Becketts Bliss",
+    "distance": "25 km",
+    "url": "Beckett's Bliss",
+    "notes": ""
+  },
+  {
+    "name": "Karoo Poort Guesthouse",
+    "distance": "25.1 km",
+    "url": "Karoo Poort Guesthouse",
+    "notes": ""
+  },
+  {
+    "name": "Slanghoek Mountain Resort",
+    "distance": "25.2 km",
+    "url": "Slanghoek Mountain Resort",
     "notes": ""
   },
   {
@@ -152,43 +152,43 @@
   {
     "name": "Golden Valley Lodge",
     "distance": "27.2 km",
-    "url": "https://goldenvalleylodge.za-southafrica.com/",
+    "url": "Golden Valley Lodge",
     "notes": ""
   },
   {
     "name": "De Bergen B&B and Self Catering",
     "distance": "31.1 km",
-    "url": "https://www.lekkeslaap.co.za/accommodation/de-bergen",
-    "notes": ""
-  },
-  {
-    "name": "At Leisure",
-    "distance": "31.7 km",
-    "url": "https://www.lekkeslaap.co.za/accommodation/at-leisure",
-    "notes": ""
-  },
-  {
-    "name": "Masterview",
-    "distance": "31.6 km",
-    "url": "https://www.mastersview.co.za/",
-    "notes": ""
-  },
-  {
-    "name": "19th Hole Golf Villa",
-    "distance": "32 km",
-    "url": "https://19thholegolfvilla.co.za/",
-    "notes": ""
-  },
-  {
-    "name": "Eagles Crest",
-    "distance": "31.9 km",
-    "url": "https://escapetothecountry.co.za/property/name/eagles-nbsp-crest",
+    "url": "De Bergen | LekkeSlaap",
     "notes": ""
   },
   {
     "name": "Du Kloof Lodge",
     "distance": "31.2 km",
-    "url": "https://duklooflodge.co.za/",
+    "url": "Du Kloof Lodge",
+    "notes": ""
+  },
+  {
+    "name": "Masterview",
+    "distance": "31.6 km",
+    "url": "Mastersview",
+    "notes": ""
+  },
+  {
+    "name": "At Leisure",
+    "distance": "31.7 km",
+    "url": "At Leisure | LekkeSlaap",
+    "notes": ""
+  },
+  {
+    "name": "Eagles Crest",
+    "distance": "31.9 km",
+    "url": "Eagles Crest Worcester | Escape to the Country: South Africa",
+    "notes": ""
+  },
+  {
+    "name": "19th Hole Golf Villa",
+    "distance": "32 km",
+    "url": "19TH HOLE GOLF VILLA",
     "notes": ""
   }
 ]

@@ -50,6 +50,10 @@ const generalLimiter = (0, express_rate_limit_1.default)({
     legacyHeaders: false,
 });
 app.use("/api", generalLimiter);
+// Health check for monitoring
+app.get("/api/health", (_req, res) => {
+    res.json({ status: "ok", timestamp: new Date().toISOString() });
+});
 // Stricter limit for write endpoints (RSVP, song request)
 const writeLimiter = (0, express_rate_limit_1.default)({
     windowMs: 15 * 60 * 1000,

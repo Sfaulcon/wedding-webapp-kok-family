@@ -5,6 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.SPREADSHEET_ID = void 0;
 exports.syncSheetToJSON = syncSheetToJSON;
+exports.upsertRsvpToSheet = upsertRsvpToSheet;
 exports.appendRsvpToSheet = appendRsvpToSheet;
 exports.appendSongRequestToSheet = appendSongRequestToSheet;
 const googleapis_1 = require("googleapis");
@@ -84,30 +85,80 @@ async function syncSheetToJSON(spreadsheetId, sheetName, jsonFilePath) {
     }
 }
 /**
- * Append RSVP row(s) to the RSVPs sheet.
- * Ensure the spreadsheet has an "RSVPs" tab with headers: timestamp, invite_token, guest_id, attending_wedding, attending_braai, dietary_requirements
+ * Upsert RSVP row(s) on the RSVPs sheet (one row per invite_token + guest_id).
+ * Headers: timestamp, invite_token, guest_id, attending_wedding, attending_braai, dietary_requirements
  */
-async function appendRsvpToSheet(rows) {
+async function upsertRsvpToSheet(rows) {
     if (rows.length === 0)
         return;
-    logger_1.logger.debug("Appending RSVPs to sheet", { rowCount: rows.length, guestIds: rows.map((r) => r.guest_id) });
+    logger_1.logger.debug("Upserting RSVPs to sheet", { rowCount: rows.length, guestIds: rows.map((r) => r.guest_id) });
     const sheets = await authSheets();
-    const values = rows.map((r) => [
+    const response = await sheets.spreadsheets.values.get({
+        spreadsheetId: exports.SPREADSHEET_ID,
+        range: `${RSVPS_SHEET}!A:F`,
+    });
+    const allRows = response.data.values ?? [];
+    const header = allRows[0] ?? [];
+    const dataRows = allRows.slice(1);
+    const norm = (s) => s.toLowerCase().replace(/\s/g, "_");
+    const colIndex = (name) => header.findIndex((h) => norm(String(h)) === norm(name));
+    const tokenCol = colIndex("invite_token");
+    const guestCol = colIndex("guest_id");
+    const rowToValues = (r) => [
         r.timestamp,
         r.invite_token,
         r.guest_id,
         r.attending_wedding === true ? "Yes" : r.attending_wedding === false ? "No" : "",
         r.attending_braai === true ? "Yes" : r.attending_braai === false ? "No" : "",
         r.dietary_requirements || "",
-    ]);
-    await sheets.spreadsheets.values.append({
-        spreadsheetId: exports.SPREADSHEET_ID,
-        range: `${RSVPS_SHEET}!A:F`,
-        valueInputOption: "USER_ENTERED",
-        insertDataOption: "INSERT_ROWS",
-        requestBody: { values },
-    });
-    logger_1.logger.info("RSVPs appended to sheet", { rowCount: rows.length });
+    ];
+    const toAppend = [];
+    const batchData = [];
+    for (const row of rows) {
+        let lastMatchIdx = -1;
+        for (let i = 0; i < dataRows.length; i++) {
+            const dr = dataRows[i];
+            const t = tokenCol >= 0 ? String(dr[tokenCol] ?? "") : "";
+            const g = guestCol >= 0 ? String(dr[guestCol] ?? "") : "";
+            if (t === row.invite_token && g === row.guest_id) {
+                lastMatchIdx = i;
+            }
+        }
+        if (lastMatchIdx >= 0) {
+            const sheetRowNum = lastMatchIdx + 2;
+            batchData.push({
+                range: `${RSVPS_SHEET}!A${sheetRowNum}:F${sheetRowNum}`,
+                values: [rowToValues(row)],
+            });
+        }
+        else {
+            toAppend.push(row);
+        }
+    }
+    if (batchData.length > 0) {
+        await sheets.spreadsheets.values.batchUpdate({
+            spreadsheetId: exports.SPREADSHEET_ID,
+            requestBody: {
+                valueInputOption: "USER_ENTERED",
+                data: batchData,
+            },
+        });
+        logger_1.logger.info("RSVPs updated on sheet", { count: batchData.length });
+    }
+    if (toAppend.length > 0) {
+        await sheets.spreadsheets.values.append({
+            spreadsheetId: exports.SPREADSHEET_ID,
+            range: `${RSVPS_SHEET}!A:F`,
+            valueInputOption: "USER_ENTERED",
+            insertDataOption: "INSERT_ROWS",
+            requestBody: { values: toAppend.map(rowToValues) },
+        });
+        logger_1.logger.info("RSVPs appended to sheet", { count: toAppend.length });
+    }
+}
+/** @deprecated Use upsertRsvpToSheet */
+async function appendRsvpToSheet(rows) {
+    return upsertRsvpToSheet(rows);
 }
 const SONG_REQUESTS_SHEET = "Song_Requests";
 /**

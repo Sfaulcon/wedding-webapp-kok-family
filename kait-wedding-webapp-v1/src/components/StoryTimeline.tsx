@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { createPortal } from "react-dom";
-import { BookOpen, X } from "lucide-react";
+import { BookOpen } from "lucide-react";
+import InfoModal from "./InfoModal";
 
 type TimelineEntry = {
   id: string;
@@ -13,59 +13,9 @@ type StoryTimelineProps = {
   story: TimelineEntry[];
 };
 
-const LIGHTBOX: React.FC<{
-  entry: TimelineEntry;
-  onClose: () => void;
-}> = ({ entry, onClose }) =>
-  createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="timeline-lightbox-title"
-      className="fixed inset-0 flex items-center justify-center p-4 bg-black/50 animate-fade-in"
-      style={{ zIndex: 99999 }}
-      onClick={onClose}
-    >
-      <div
-        className="relative max-w-md w-full rounded-2xl p-6 shadow-xl animate-fade-in-scale"
-        style={{
-          background: "rgba(204, 184, 157, 0.9)",
-          backdropFilter: "blur(12px)",
-          WebkitBackdropFilter: "blur(12px)",
-          border: "1px solid rgba(255, 255, 255, 0.4)",
-          boxShadow: "0 25px 50px -12px rgba(52, 53, 22, 0.25)",
-          color: "#343516",
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center hover:bg-black/10 transition-colors"
-        >
-          <X size={20} strokeWidth={2} />
-        </button>
-        <div className="text-center">
-          <p className="text-sm font-semibold mb-1" style={{ color: "#8F4930" }}>
-            {entry.date}
-          </p>
-          <h3 id="timeline-lightbox-title" className="text-xl font-serif mb-3" style={{ color: "#343516" }}>
-            {entry.title}
-          </h3>
-          <p className="text-sm leading-relaxed" style={{ color: "#343516" }}>
-            {entry.description}
-          </p>
-        </div>
-      </div>
-    </div>,
-    document.body
-  );
-
 const VIEW_WIDTH = 520;
 const VIEW_HEIGHT = 100;
 
-/** Generate point positions along a winding path based on entry count */
 function getPointPositions(count: number): Array<{ x: number; y: number }> {
   if (count <= 0) return [];
   if (count === 1) return [{ x: 260, y: 50 }];
@@ -79,7 +29,6 @@ function getPointPositions(count: number): Array<{ x: number; y: number }> {
   return points;
 }
 
-/** Build path through points */
 function getPathD(positions: Array<{ x: number; y: number }>): string {
   if (positions.length === 0) return "";
   return positions.map((p, i) => (i === 0 ? `M ${p.x} ${p.y}` : `L ${p.x} ${p.y}`)).join(" ");
@@ -133,7 +82,7 @@ const StoryTimeline: React.FC<StoryTimelineProps> = ({ story }) => {
               return (
                 <div
                   key={entry.id}
-                  className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-auto"
+                  className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-auto flex flex-col items-center"
                   style={{ left: `${xPct}%`, top: `${yPct}%` }}
                 >
                   <button
@@ -146,14 +95,17 @@ const StoryTimeline: React.FC<StoryTimelineProps> = ({ story }) => {
                     onClick={() => setSelectedEntry(entry)}
                     onMouseEnter={() => setHoveredIndex(i)}
                     onMouseLeave={() => setHoveredIndex(null)}
-                    aria-label={`${entry.date}: ${entry.title}. Click to read more.`}
+                    aria-label={`${entry.date}: ${entry.title}. Tap to read more.`}
                   >
-                    <span className="text-[10px] font-medium" style={{ color: "#343516" }}>
+                    <span className="text-[10px] font-medium hidden sm:inline" style={{ color: "#343516" }}>
                       {entry.date}
+                    </span>
+                    <span className="text-[10px] font-medium sm:hidden" style={{ color: "#343516" }}>
+                      {i + 1}
                     </span>
                     {isHovered && (
                       <span
-                        className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 rounded-lg text-left whitespace-nowrap pointer-events-none z-10 animate-fade-in"
+                        className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 rounded-lg text-left whitespace-nowrap pointer-events-none z-10 animate-fade-in hidden sm:block"
                         style={{
                           backgroundColor: "#CCB89D",
                           border: "1px solid rgba(52, 53, 22, 0.2)",
@@ -171,6 +123,14 @@ const StoryTimeline: React.FC<StoryTimelineProps> = ({ story }) => {
                       </span>
                     )}
                   </button>
+                  <div className="mt-2 text-center max-w-[5.5rem] sm:hidden pointer-events-none">
+                    <p className="text-[10px] font-semibold leading-tight" style={{ color: "#8F4930" }}>
+                      {entry.date}
+                    </p>
+                    <p className="text-[10px] font-medium leading-tight line-clamp-2" style={{ color: "#343516" }}>
+                      {entry.title}
+                    </p>
+                  </div>
                 </div>
               );
             })}
@@ -178,9 +138,17 @@ const StoryTimeline: React.FC<StoryTimelineProps> = ({ story }) => {
         </div>
       </div>
 
-      {selectedEntry && (
-        <LIGHTBOX entry={selectedEntry} onClose={() => setSelectedEntry(null)} />
-      )}
+      <InfoModal
+        open={selectedEntry !== null}
+        onClose={() => setSelectedEntry(null)}
+        title={selectedEntry?.title ?? ""}
+        subtitle={selectedEntry?.date}
+        icon={<BookOpen size={20} strokeWidth={2} />}
+        align="center"
+        ariaLabelledBy="timeline-lightbox-title"
+      >
+        {selectedEntry && <p className="modal-prose">{selectedEntry.description}</p>}
+      </InfoModal>
     </section>
   );
 };

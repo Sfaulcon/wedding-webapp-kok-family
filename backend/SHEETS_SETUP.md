@@ -36,22 +36,46 @@ Venue accommodation and payment tracking. One row per guest with venue accommoda
 
 ---
 
-## Website_Info
+## Site_Settings
 
-Content shown on the website: dress code, gifts message, and banking details.
+Site-wide settings as **column headers in row 1**, with values in **row 2**.
 
-| Item             | Value                                                          |
-|------------------|----------------------------------------------------------------|
-| dress_code       | Suit and Tie                                                   |
-| gifts            | Your presence at our celebration is the greatest gift...       |
-| bank_name        | FNB                                                            |
-| account_holder   | John Doe                                                       |
-| account_type     | Savings / Current / etc.                                       |
-| account_number   | 1234567890                                                     |
-| branch_code      | 250655                                                         |
+| venue_name | venue_address | maps_url | wedding_time | rsvp_deadline | welcome_message | accomodation_payment_deadline |
+|------------|---------------|----------|--------------|---------------|-----------------|-------------------------------|
+| Dwarsberg Trout Hideaway | Dwarsberg Farm | https://maps.google.com/... | 14:30 | 2026-11-01 | We're so excited to celebrate with you… | 2026-10-01 |
 
-- **Item**: Exact name (dress_code, gifts, bank_name, account_holder, account_type, account_number, branch_code)
-- **Value**: The text to display
+- **venue_name** / **venue_address** / **maps_url**: Welcome block at top of site (with embedded map)
+- **wedding_time**: Shown next to the wedding date in the header (e.g. `12 December 2026 · 14:30`)
+- **rsvp_deadline**: Header, under “Kindly Respond”, and used to lock RSVPs after that date
+- **welcome_message**: Welcome text near the top of the invite page
+- **accomodation_payment_deadline**: “Payment due by …” for guests with onsite venue accommodation
+
+---
+
+## Braai_Details
+
+Braai event info shown to guests invited to the braai (`invited_braai = TRUE`). Column headers in row 1, values in row 2.
+
+| date | time | location | notes |
+|------|------|----------|-------|
+| 13 December 2026 | 12:00 | Dwarsberg Farm | Casual dress, bring swimwear |
+
+---
+
+## Bank_Info
+
+Banking details for gift contributions and venue payments. Shown at the bottom of the Additional Information block and in the RSVP payment section.
+
+| Item             | Value        |
+|------------------|--------------|
+| bank_name        | FNB          |
+| account_holder   | John Doe     |
+| account_type     | Savings      |
+| account_number   | 1234567890   |
+| branch_code      | 250655       |
+
+- **Item**: Exact name (bank_name, account_holder, account_type, account_number, branch_code)
+- **Value**: The detail to display
 
 ---
 
@@ -89,3 +113,35 @@ Your couple story timeline. Each row is one point on the winding timeline.
 - **Date**: Year or label (e.g. "2020")
 - **Title**: Short title
 - **Description**: Full story text (shown in lightbox when clicked)
+
+---
+
+## Service_Program
+
+Wedding day schedule shown in the Service Program popup (vertical timeline).
+
+| order_num | time  | title              | notes                          |
+|-----------|-------|--------------------|--------------------------------|
+| 1         | 14:00 | Guest arrival      | Please be seated by 14:15      |
+| 2         | 14:30 | Ceremony begins    |                                |
+| 3         | 15:30 | Canapés & photos   | Drinks served on the lawn      |
+
+- **order_num**: Display order (lowest first, highest last)
+- **time**: Time label (e.g. "14:00" or "2:30 PM")
+- **title**: Event title
+- **notes**: Optional extra detail
+
+---
+
+## Additional_Information
+
+Bullet list shown on the invite page (dress code, gifts, parking, etc.).
+
+| id | title      | note                                              |
+|----|------------|---------------------------------------------------|
+| 1  | Dress code | Summer formal — ties optional, no baby blue       |
+| 2  | Gifts      | Your presence is the greatest gift...             |
+
+- **id**: Display order (lowest first)
+- **title**: Bullet heading
+- **note**: Detail text shown after the title

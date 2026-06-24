@@ -5,6 +5,7 @@ type ToggleProps = {
   value: boolean | null;
   setValue: (value: boolean) => void;
   disabled?: boolean;
+  prompt?: string;
 };
 
 export default function Toggle({
@@ -12,48 +13,33 @@ export default function Toggle({
   value,
   setValue,
   disabled,
+  prompt,
 }: ToggleProps) {
+  const groupLabel = prompt ?? `Choose ${label.toLowerCase()} attendance`;
+
   return (
     <div>
-      <p className="mb-3 font-medium" style={{ color: "#343516" }}>
-        {label} Attendance
-      </p>
-      <div className="flex gap-3">
+      <p className="rsvp-toggle-prompt">{groupLabel}</p>
+      <div className="rsvp-toggle-group" role="group" aria-label={groupLabel}>
         <button
           type="button"
           disabled={disabled}
           onClick={() => setValue(true)}
-          className={`flex-1 py-2.5 rounded-xl border transition-all duration-200 selectable-3d shadow-sm ${
-            value === true ? "text-white selected" : "hover:border-[#8F4930]/50 disabled:opacity-60"
-          }`}
-          style={
-            value === true
-              ? { backgroundColor: "#343516", borderColor: "#343516" }
-              : { background: "rgba(226, 228, 216, 0.6)", backdropFilter: "blur(8px)", borderColor: "rgba(52, 53, 22, 0.2)", color: "#343516" }
-          }
+          aria-pressed={value === true}
+          className={`rsvp-toggle-btn ${value === true ? "rsvp-toggle-btn--on" : "rsvp-toggle-btn--off"}`}
         >
-          <span className="flex items-center justify-center gap-2">
-            <Check size={16} strokeWidth={2.5} />
-            Attending
-          </span>
+          <Check size={18} strokeWidth={2.5} aria-hidden />
+          <span>Attending</span>
         </button>
         <button
           type="button"
           disabled={disabled}
           onClick={() => setValue(false)}
-          className={`flex-1 py-2.5 rounded-xl border transition-all duration-200 selectable-3d shadow-sm ${
-            value === false ? "text-white selected" : "hover:border-[#8F4930]/50 disabled:opacity-60"
-          }`}
-          style={
-            value === false
-              ? { backgroundColor: "#343516", borderColor: "#343516" }
-              : { background: "rgba(226, 228, 216, 0.6)", backdropFilter: "blur(8px)", borderColor: "rgba(52, 53, 22, 0.2)", color: "#343516" }
-          }
+          aria-pressed={value === false}
+          className={`rsvp-toggle-btn ${value === false ? "rsvp-toggle-btn--on" : "rsvp-toggle-btn--off"}`}
         >
-          <span className="flex items-center justify-center gap-2">
-            <X size={16} strokeWidth={2.5} />
-            Not Attending
-          </span>
+          <X size={18} strokeWidth={2.5} aria-hidden />
+          <span>Not attending</span>
         </button>
       </div>
     </div>
