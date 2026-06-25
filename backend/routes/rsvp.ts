@@ -3,7 +3,7 @@ import { Router } from "express";
 import { logger } from "../lib/logger";
 import { saveRSVPToJSON, type RSVPSubmission } from "../queue/rsvpQueue";
 import { isValidToken, sanitizeString, LIMITS } from "../lib/validation";
-import { isGuestInInvite } from "../lib/validateGuest";
+import { getGuestForInvite, readGuestInviteFlags } from "../lib/validateGuest";
 
 const router = Router();
 
@@ -20,15 +20,35 @@ router.post("/", async (req, res) => {
     return res.status(400).json({ message: "Valid guest_id is required" });
   }
 
-  const isGuest = await isGuestInInvite(invite_token, guest_id.trim());
-  if (!isGuest) {
+  const guest = await getGuestForInvite(invite_token, guest_id.trim());
+  if (!guest) {
     logger.warn("RSVP rejected: guest not in invite", { invite_token, guest_id });
     return res.status(403).json({ message: "Guest not found for this invitation" });
   }
 
+  const { invited_wedding, invited_braai } = readGuestInviteFlags(guest);
+  const weddingAnswer =
+    attending_wedding === true || attending_wedding === false ? attending_wedding : undefined;
+  const braaiAnswer =
+    attending_braai === true || attending_braai === false ? attending_braai : undefined;
+
+  if (weddingAnswer !== undefined && !invited_wedding) {
+    logger.warn("RSVP rejected: guest not invited to wedding", { invite_token, guest_id });
+    return res.status(400).json({ message: "This guest is not invited to the wedding" });
+  }
+  if (braaiAnswer !== undefined && !invited_braai) {
+    logger.warn("RSVP rejected: guest not invited to braai", { invite_token, guest_id });
+    return res.status(400).json({ message: "This guest is not invited to the braai" });
+  }
+
   const dietary = sanitizeString(dietary_requirements, LIMITS.dietary_requirements);
 
-  logger.info("RSVP received", { invite_token, guest_id, attending_wedding, attending_braai });
+  logger.info("RSVP received", {
+    invite_token,
+    guest_id,
+    attending_wedding: weddingAnswer,
+    attending_braai: braaiAnswer,
+  });
 
   try {
     const submission: RSVPSubmission = {
@@ -36,8 +56,8 @@ router.post("/", async (req, res) => {
       responses: [{
         invite_token,
         guest_id: guest_id.trim(),
-        attending_wedding: attending_wedding === true || attending_wedding === false ? attending_wedding : undefined,
-        attending_braai: attending_braai === true || attending_braai === false ? attending_braai : undefined,
+        attending_wedding: invited_wedding ? weddingAnswer : undefined,
+        attending_braai: invited_braai ? braaiAnswer : undefined,
         dietary_requirements: dietary ?? "",
       }],
     };

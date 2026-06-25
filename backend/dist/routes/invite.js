@@ -9,6 +9,7 @@ const logger_1 = require("../lib/logger");
 const paths_1 = require("../lib/paths");
 const validation_1 = require("../lib/validation");
 const websiteInfo_1 = require("../lib/websiteInfo");
+const sheetBool_1 = require("../lib/sheetBool");
 const router = (0, express_1.Router)();
 const INVITES_FILE = (0, paths_1.dataFile)("invites.json");
 const GUESTS_FILE = (0, paths_1.dataFile)("guests.json");
@@ -219,8 +220,12 @@ router.get("/:token", async (req, res) => {
             const guestName = String(g.full_name ?? "");
             const venue = resolveVenuePayment(gid, guestName, venuePayments);
             const rsvp = rsvpResponses.get(gid);
+            const weddingRaw = getRowValue(g, "invited_wedding", "invited wedding") ?? g.invited_wedding;
+            const braaiRaw = getRowValue(g, "invited_braai", "invited braai") ?? g.invited_braai;
             return {
                 ...g,
+                invited_wedding: (0, sheetBool_1.sheetBoolString)(weddingRaw),
+                invited_braai: (0, sheetBool_1.sheetBoolString)(braaiRaw),
                 accomodation_required: hasAccommodation(val) ? "TRUE" : "FALSE",
                 has_rsvped: rsvpedIds.has(gid),
                 attending_wedding: rsvp?.attending_wedding ?? null,

@@ -4,6 +4,7 @@ import { logger } from "../lib/logger";
 import { dataFile } from "../lib/paths";
 import { isValidToken } from "../lib/validation";
 import { loadWebsiteInfo } from "../lib/websiteInfo";
+import { sheetBoolString } from "../lib/sheetBool";
 
 const router = Router();
 
@@ -242,8 +243,13 @@ router.get("/:token", async (req, res) => {
       const guestName = String(g.full_name ?? "");
       const venue = resolveVenuePayment(gid, guestName, venuePayments);
       const rsvp = rsvpResponses.get(gid);
+      const weddingRaw =
+        getRowValue(g, "invited_wedding", "invited wedding") ?? g.invited_wedding;
+      const braaiRaw = getRowValue(g, "invited_braai", "invited braai") ?? g.invited_braai;
       return {
         ...g,
+        invited_wedding: sheetBoolString(weddingRaw),
+        invited_braai: sheetBoolString(braaiRaw),
         accomodation_required: hasAccommodation(val) ? "TRUE" : "FALSE",
         has_rsvped: rsvpedIds.has(gid),
         attending_wedding: rsvp?.attending_wedding ?? null,

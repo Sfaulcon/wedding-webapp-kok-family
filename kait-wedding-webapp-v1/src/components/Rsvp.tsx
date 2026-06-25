@@ -5,6 +5,7 @@ import SectionCard from "./SectionCard";
 import InfoModal from "./InfoModal";
 import { API_BASE } from "../config";
 import { formatDisplayDate } from "../utils/formatDate";
+import { parseSheetBool } from "../utils/sheetBool";
 import type { BraaiDetails, InviteApiResponse } from "../App";
 import { BraaiDetailsPanel, hasBraaiContent } from "./BraaiDetailsPanel";
 
@@ -68,12 +69,14 @@ function pick<T>(obj: Record<string, unknown>, ...keys: string[]): T | undefined
 function mapInviteGuests(data: InviteApiResponse): Guest[] {
   return data.guests.map((g: Record<string, unknown>) => {
     const paymentVal = g.payment_received ?? g.payment_recieved;
+    const weddingRaw = pick<string>(g, "invited_wedding", "invited wedding") ?? g.invited_wedding;
+    const braaiRaw = pick<string>(g, "invited_braai", "invited braai") ?? g.invited_braai;
     return {
       guest_id: String(g.guest_id ?? ""),
       name: String(g.full_name ?? ""),
-      invited_wedding: g.invited_wedding === "TRUE",
-      invited_braai: g.invited_braai === "TRUE",
-      accomodation_required: g.accomodation_required === "TRUE",
+      invited_wedding: parseSheetBool(weddingRaw),
+      invited_braai: parseSheetBool(braaiRaw),
+      accomodation_required: parseSheetBool(g.accomodation_required ?? g.accommodation_required),
       has_rsvped: Boolean(g.has_rsvped),
       attending_wedding: parseAttendance(g.attending_wedding),
       attending_braai: parseAttendance(g.attending_braai),
@@ -292,22 +295,14 @@ export default function Rsvp({ inviteToken, inviteData, inviteLoading, inviteErr
     selectedGuest &&
     shouldShowDietary(selectedGuest, attendingWedding, attendingBraai);
 
-  const showWeddingSection = (guest: Guest) =>
-    guest.invited_wedding || Boolean(guest.cottage_number || guest.amount_owed);
-
-  const showBraaiSection = (guest: Guest) => guest.invited_braai;
+  const hasVenueAccommodation = (guest: Guest) =>
+    Boolean(guest.cottage_number || guest.amount_owed);
 
   const showDietaryInWedding = (guest: Guest) =>
-    Boolean(showDietary && (guest.invited_wedding || guest.cottage_number || guest.amount_owed));
+    Boolean(showDietary && guest.invited_wedding);
 
   const showDietaryInBraai = (guest: Guest) =>
-    Boolean(
-      showDietary &&
-        guest.invited_braai &&
-        !guest.invited_wedding &&
-        !guest.cottage_number &&
-        !guest.amount_owed
-    );
+    Boolean(showDietary && guest.invited_braai && !guest.invited_wedding);
 
   return (
     <>
@@ -435,26 +430,26 @@ export default function Rsvp({ inviteToken, inviteData, inviteLoading, inviteErr
                   className="px-3 sm:px-4 pt-3 sm:pt-4 pb-4 rounded-b-lg border border-t-0 space-y-4 animate-expand-in glass-subtle"
                   style={{ borderColor: "#343516" }}
                 >
-                  {showWeddingSection(guest) && (
-                    <EventSection title="Wedding RSVP">
-                      {(guest.cottage_number || guest.amount_owed) && (
-                        <VenueAccommodationBlock
-                          guest={guest}
-                          accommodationPaymentDeadline={accommodationPaymentDeadline}
-                          banking={banking}
-                          bankingDetails={bankingDetails}
-                        />
-                      )}
+                  {hasVenueAccommodation(guest) && (
+                    <EventSection title="Venue accommodation">
+                      <VenueAccommodationBlock
+                        guest={guest}
+                        accommodationPaymentDeadline={accommodationPaymentDeadline}
+                        banking={banking}
+                        bankingDetails={bankingDetails}
+                      />
+                    </EventSection>
+                  )}
 
-                      {guest.invited_wedding && (
-                        <Toggle
-                          label="Wedding"
-                          prompt="Will you be attending the wedding?"
-                          value={attendingWedding}
-                          setValue={setAttendingWedding}
-                          disabled={isLocked}
-                        />
-                      )}
+                  {guest.invited_wedding && (
+                    <EventSection title="Wedding RSVP">
+                      <Toggle
+                        label="Wedding"
+                        prompt="Will you be attending the wedding?"
+                        value={attendingWedding}
+                        setValue={setAttendingWedding}
+                        disabled={isLocked}
+                      />
 
                       {showDietaryInWedding(guest) && (
                         <DietaryField
@@ -467,7 +462,7 @@ export default function Rsvp({ inviteToken, inviteData, inviteLoading, inviteErr
                     </EventSection>
                   )}
 
-                  {showBraaiSection(guest) && (
+                  {guest.invited_braai && (
                     <EventSection title="BRAAI RSVP">
                       {braaiDetails && hasBraaiContent(braaiDetails) && (
                         <div className="modal-card">
@@ -494,6 +489,13 @@ export default function Rsvp({ inviteToken, inviteData, inviteLoading, inviteErr
                     </EventSection>
                   )}
 
+                  {!guest.invited_wedding && !guest.invited_braai && !hasVenueAccommodation(guest) && (
+                    <p className="text-sm text-center" style={{ color: "#8F4930" }}>
+                      No RSVP is required for this guest.
+                    </p>
+                  )}
+
+                  {(guest.invited_wedding || guest.invited_braai) && (
                   <button
                     type="button"
                     disabled={isLocked || isSubmittingRsvp}
@@ -504,6 +506,7 @@ export default function Rsvp({ inviteToken, inviteData, inviteLoading, inviteErr
                   >
                     {isLocked ? "RSVP Closed" : isSubmittingRsvp ? "Saving…" : "Save RSVP"}
                   </button>
+                  )}
                 </div>
               )}
             </div>
