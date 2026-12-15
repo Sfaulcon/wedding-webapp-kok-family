@@ -357,11 +357,8 @@ export default function Rsvp({ inviteToken, inviteData, inviteLoading, inviteErr
                 type="button"
                 aria-expanded={isExpanded}
                 aria-controls={`guest-panel-${guest.guest_id}`}
-                disabled={isLocked}
-                onClick={() => !isLocked && handleGuestSelect(guest)}
+                onClick={() => handleGuestSelect(guest)}
                 className={`rsvp-guest-btn w-full text-left rounded-lg border transition-colors duration-200 shadow-sm ${
-                  isLocked ? "cursor-not-allowed opacity-80" : ""
-                } ${
                   isExpanded
                     ? "rounded-b-none text-white"
                     : "text-[#343516] hover:border-[#8F4930]/50"

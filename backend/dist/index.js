@@ -23,13 +23,32 @@ if (process.env.TRUST_PROXY === "1" || process.env.NODE_ENV === "production") {
     app.set("trust proxy", 1);
 }
 // Security headers
+// crossOriginResourcePolicy must be "cross-origin" so the wedding site
+// (different subdomain) can fetch this API in browsers.
 app.use((0, helmet_1.default)({
-    contentSecurityPolicy: false, // Allow inline styles/scripts if needed for frontend
+    contentSecurityPolicy: false,
+    crossOriginResourcePolicy: { policy: "cross-origin" },
 }));
 // CORS - restrict origins in production
+const defaultOrigins = [
+    "http://localhost:5713",
+    "http://localhost:5173",
+    "http://127.0.0.1:5713",
+    "http://127.0.0.1:5173",
+    "https://francoisandkaitlyn.co.za",
+    "https://www.francoisandkaitlyn.co.za",
+];
 const allowedOrigins = process.env.ALLOWED_ORIGINS
-    ? process.env.ALLOWED_ORIGINS.split(",").map((o) => o.trim())
-    : ["http://localhost:5713", "http://localhost:5173", "http://127.0.0.1:5713", "http://127.0.0.1:5173"];
+    ? process.env.ALLOWED_ORIGINS.split(",").map((o) => o.trim()).filter(Boolean)
+    : defaultOrigins;
+// Always allow both apex and www in production so CORS doesn't break on either host
+for (const origin of [
+    "https://francoisandkaitlyn.co.za",
+    "https://www.francoisandkaitlyn.co.za",
+]) {
+    if (!allowedOrigins.includes(origin))
+        allowedOrigins.push(origin);
+}
 app.use((0, cors_1.default)({
     origin: (origin, callback) => {
         if (!origin || allowedOrigins.includes(origin)) {
